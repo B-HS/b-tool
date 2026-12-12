@@ -4,19 +4,22 @@
 
 ## 자동 테스트로 덮은 것
 
-- [x] 96바이트 합성 레코드 → `TouchFrame` 변환, 상태 0~7 대응, 비접촉 상태도 거르지 않음 (`MultitouchRecordTests`)
-- [x] timestamp clamp, 순서 채널 순서, 빈 결과 미전송, 여러 기기의 `.touchBegan`, 대역 인식기 무이벤트 (`TouchPipelineTests`)
+- [x] 96바이트 합성 레코드 → `TouchFrame` 변환, 상태 0~7 대응, 비접촉 상태도 거르지 않음, 개수 상한 32 (`MultitouchRecordTests`)
+- [x] timestamp clamp, 순서 채널 순서, 빈 결과 미전송, 여러 기기에 걸친 `.touchBegan`·`.touchEnded` (`TouchPipelineTests`)
+- [x] 등록된 기기의 빈 프레임을 포함한 모든 프레임이 파이프라인에 가고, 등록되지 않았거나 해제된 기기의 프레임은 버려짐 (`MultitouchBridgeTests`)
+- [x] 실제 `TrackpadGestureRecognizer` 를 넣은 파이프라인·런타임의 전체 경로: 기본 바인딩 9개, 앱별 바인딩과 All Unassigned, Move/Resize 와 취소, Side Scroll, 문자 그리기, 클릭 결정, 전체·트랙패드·바인딩 끔 (`Tests/Integration`, 목록은 `docs/memory/integration-notes.md` 4절)
 - [x] 타이머가 `nextDeadline` 이후 시각으로 `advance` 를 부름 (`TouchPipelineTests.testTimerCallsAdvanceAtNextDeadline`)
 - [x] 스냅샷 기반 클릭 결정(변환, 억제와 액션 전달, 통과), 맥락 규칙으로 뺀 제스처, 같은 구성의 `configure` 생략 (`TouchPipelineTests`)
 - [x] 소비 루프의 짝 방어, 한 손가락 그리기 커서 순서, 이산 액션 해석 (`GestureRuntimeOutputTests`)
 - [x] 설정 저장·읽기·합쳐 저장·지연 저장·깨진 파일 백업·관대한 디코드 유지 (`JSONSettingsStoreTests`)
-- [x] 시스템 제스처 충돌 계산 (`SystemGestureConflictTests`)
+- [x] 시스템 제스처 충돌 계산, 3손가락 드래그의 넓힌 겹침 (`SystemGestureConflictTests`)
 - [x] `LaunchAtLoginState(status:)` 변환 (`LaunchAtLoginStateTests`)
 - [x] 내장 액션 43개 각각의 단계(키 조합, 클릭, 미디어 키, AX 창 요청, Dock 명령, 실행), 앱별 키 예외, `scrollToEdgeMethod`, 문자 제스처의 최전면 앱·활성화 없음, Press 제스처의 버튼 업, 사용자 액션, 권한 필요 여부, Dock 알림 이름과 대체 실행 표, 미디어 키 번호 (`ActionPlannerTests`)
-- [x] 단계 실행 순서, 권한 없음 안내, 권한 없이 되는 단계, Full Screen 키 대체, 실패 안내(동기·스크립트 비동기) (`GestureActionPerformerTests`)
+- [x] 단계 실행 순서, 권한 없음 안내, 권한 없이 되는 단계, Full Screen 키 대체, 실패 안내(동기·스크립트 비동기), 활성화 실패 시 나머지 단계 생략, 화면 잠금 중 생략 (`GestureActionPerformerTests`, 전체 경로 `DefaultTrackpadBindingPathTests.testQuitIsNotSentToTheFrontmostAppWhenNoWindowUnderTheCursorActivates`)
+- [x] Open Recently Closed Tab 의 Safari 예외는 키를 받는 최전면 앱 기준 (`ActionPlannerTests`)
 - [x] 자판 배열 문자 → 키 코드와 ANSI 대체 (`CharacterKeyMapTests`)
-- [x] 클릭 짝 맞추기 상태 머신: 통과, 버림, 변환, 버튼별 독립, up 에서 종료, 가운데 변환 여부, 초기화 (`ClickRouterTests`)
-- [x] 탭 콜백 처리를 실제 `CGEvent`(post 하지 않음)로: 합성 이벤트 거르기, 제자리 가운데·Command 클릭 변환, 억제, 통과, 가운데 변환 중 스크롤 억제, 인식기 판정에 따른 스크롤 억제, 탭 꺼짐 알림 뒤 짝 초기화 (`EventTapTests`)
+- [x] 클릭 짝 맞추기 상태 머신: 통과, 버림, 변환, 버튼별 독립, up 에서 종료, 가운데 변환 여부, 버튼별 기록 지우기 (`ClickRouterTests`)
+- [x] 탭 콜백 처리를 실제 `CGEvent`(post 하지 않음)로: 합성 이벤트 거르기, 제자리 가운데·Command 클릭 변환, 억제, 통과, 가운데 변환 중 스크롤 억제, 인식기 판정에 따른 스크롤 억제, 탭 꺼짐 알림 뒤 버튼 상태 맞추기(떼어진 버튼은 엔진에 up 과 기록 삭제, 눌린 버튼은 변환 유지) (`EventTapTests`)
 - [x] 좌표 변환, Maximize 계열 프레임, 원래 크기 기억·복귀·사용자 변경 시 삭제, Move 원점, Resize 증분·가장자리 보정·최소 크기 (`WindowGeometryTests`)
 - [x] Move/Resize 세션: 커서 추적, 받아들인 크기 기준 증분, 커서 보정, 모드 전환, 창 없음·권한 없음·쓰기 실패·지원하지 않는 모드의 취소, began 없는 이벤트 무시, 표시기 한 번 숨김 (`WindowManipulatorTests`)
 - [x] 자동 스크롤 픽셀 변환(나머지 누적, 비유한 값, 범위 제한), began~ended 밖의 변화 무시, 세션별 초기화, 권한 없음 (`AutoScrollerTests`)
@@ -27,11 +30,11 @@
 
 | 항목 | 재현 조건과 방법 | 생략 이유 | 남은 위험 | 실행 시점 |
 | --- | --- | --- | --- | --- |
-| 실제 터치 프레임의 좌표 방향·범위, 상태 번호, 속도 단위 | 프로브 또는 시스템 1 코드 묶음 실행 파일을 20초 돌리며 손가락 1~3개를 올리고 위·오른쪽으로 민다. 기대: x 오른쪽 증가, y 위쪽(사용자에게서 멀어짐) 증가, 0~1 범위, 상태 3·4·5 관찰 | 작업 시작·끝 두 번 모두 프레임 0개(트랙패드 미사용) | y 가 반대면 모든 방향 제스처가 뒤집힌다 | 3단계 통합 전, 사용자가 트랙패드를 쓸 때 |
+| 실제 터치 프레임의 좌표 방향·범위, 상태 번호, 속도 단위 | 프로브 또는 시스템 1 코드 묶음 실행 파일을 20초 돌리며 손가락 1~3개를 올리고 위·오른쪽으로 민다. 기대: x 오른쪽 증가, y 위쪽(사용자에게서 멀어짐) 증가, 0~1 범위, 상태 3·4·5 관찰 | 시스템 1 작업 시작·끝, 3단계 통합 때 세 번 모두 프레임 0개(트랙패드 미사용) | y 가 반대면 모든 방향 제스처가 뒤집힌다 | 사용자가 트랙패드를 쓸 때(실기 확인 첫 항목) |
 | MT 콜백 timestamp 와 `systemUptime` 의 관계 | 확장 프로브의 `uptimeMinusTimestamp` 최소·최대 | 프레임 없음 | 지금은 콜백 진입 시각을 써서 위험 없음. 같은 시계면 지터를 줄일 여지만 있다 | 위와 같음 |
 | 권한 없는 앱에서 프레임 수신 | 서명된 앱을 손쉬운 사용·입력 모니터링 없이 실행하고 트랙패드를 만진다. `status.availability` 확인 | 프레임 없음, 권한 변경 금지 | 입력 모니터링이 필요하면 첫 실행에서 아무 제스처도 동작하지 않는다 | 3단계 수동 확인 |
 | `framesNotReceived` 판정 | 프레임이 막힌 상태에서 트랙패드로 세 번 스크롤. 기대: `.framesNotReceived`. 외장 마우스만 쓸 때 오판 없음 | 실기 조건을 만들 수 없음 | 전역 스크롤 관찰에 권한이 필요하면 판정이 동작하지 않는다. phase 를 싣는 서드파티 스크롤 합성은 오판할 수 있다 | 3단계 수동 확인 |
-| 커서 아래 앱 조회(AX) | 손쉬운 사용 권한을 준 앱에서 Safari·Finder 빈 영역 위에 손가락을 올리고 구성에서 제스처가 빠지는지 로그(debug)로 확인 | 권한 부여 금지 | 조회 실패 시 전역 바인딩만 적용된다 | 3단계 수동 확인 |
+| 커서 아래 앱 조회(AX) | 손쉬운 사용 권한을 준 앱에서 로그 수준을 디버그로 두고 Safari·Finder 빈 영역 위에 손가락을 올린다. 기대: `runtime` 범주의 `cursor application com.apple.Safari, excluded ["trackpad.threeSwipeLeft", "trackpad.threeSwipeRight"]`, Finder 빈 영역은 `excluded ["trackpad.oneFixOneSlide"]` | 권한 부여 금지 | 조회 실패 시 전역 바인딩만 적용된다 | 3단계 수동 확인 |
 | 핫플러그 | Magic Trackpad 연결·해제 후 `status.devices` 갱신 | 외장 기기 없음 | 알림 뒤 1초 안에 기기가 목록에 안 나타나면 다음 알림까지 빠진다 | 외장 트랙패드가 있을 때 |
 | 잠자기·깨우기·세션 전환 | 잠자기 후 깨우고 제스처 동작 확인 | 사용 중인 Mac 을 재울 수 없음 | 깨운 뒤 콜백이 멈추면 재생성이 필요하다(재생성은 구현됨) | 3단계 수동 확인 |
 | 로그인 항목 등록 | `/Applications` 에 설치한 서명 앱에서 켜기·끄기·승인 대기 | 사용자 로그인 항목 변경 금지 | 서명·위치 문제는 `lastErrorMessage` 로만 드러난다 | 배포 빌드 확인 때 |
@@ -45,4 +48,11 @@
 | `CoreDockSendNotification` 실제 호출과 대체 실행 | Mission Control 등 5개 액션 실행 | 사용자 화면을 바꿈. 심볼 존재만 스크래치에서 확인 | macOS 26 에서 알림 이름이 다르면 아무 일도 없다 | 3단계, macOS 26 실기 |
 | 스크립트 실행과 -1743 거부 문구 | 다른 앱을 제어하는 `.scpt` 실행 | 사용자 앱을 제어하게 됨 | 문구가 길면 UI 표시가 잘린다 | 3단계 수동 확인 |
 | `CGDisplayHideCursor` 가 백그라운드 앱에서 동작하는지 | 한 손가락 그리기 실행 | 사용자 커서를 숨길 수 없음 | 숨겨지지 않으면 그리는 동안 커서가 보인다(복귀는 동작) | 3단계 수동 확인 |
+| 기기 목록 재생성 때 `reset()` | 깨우기·세션 복귀·핫플러그 뒤 `scheduleDeviceRebuild` → `stopDevices` → `pipeline.reset()` → `startDevices` | `start(with:)` 를 거쳐야 해서 단위 테스트에 부적합. 코드 확인만 했다(`GestureRuntime.stopDevices`) | 순서가 바뀌면 사라진 기기의 소유가 남아 다른 기기의 입력이 무시된다 | 런타임 수명 코드를 바꿀 때 |
+| 커서 앱 조회와 첫 프레임의 경쟁 | 외장 마우스로 커서를 다른 앱 위로 옮긴 직후(터치 없이) 두 손가락을 가장자리에 동시에 대 Side Scroll | 조회는 터치 시작·끝에만 하고 비동기다. 포인팅 터치의 끝 조회로 트랙패드 사용은 덮었다(`BindingScopePathTests.testApplicationReachedByPointingAppliesFromTheFirstFrameOfTheNextTouch`) | 첫 프레임에 진입을 판정하는 Side Scroll 이 이전 앱의 구성으로 판정된다(앱별 Side Scroll 바인딩이 그 터치에서 동작하지 않거나, All Unassigned 앱에서 자동 스크롤이 시작) | 실기에서 앱별 Side Scroll 누락이 보고되면 |
 | AX 호출이 응답 없는 앱에서 MainActor 를 막는 시간 | 멈춘 앱 위에서 창 액션 | 멈춘 앱을 만들 수 없음 | 히트 테스트는 기본 시간 제한(약 6초)까지 막힐 수 있다 | 문제가 보고될 때 |
+| 이벤트 탭 설치 조건(권한 + 인식 켜짐 + 트랙패드) | 인식을 끄거나 트랙패드가 없을 때 탭이 제거되고 다시 켜면 설치되는지(`system-manual-checks.md` 이벤트 탭 절) | `GestureRuntime.updateEventTap` 은 `start(with:)` 뒤에만 돌고, `start` 는 실제 기기·권한 조회를 섞어 단위 테스트에 부적합. 코드 확인만 했다 | 조건 판정이 빠진 경로가 있으면 다음 1초 감시까지 탭이 남거나 없다 | 런타임 수명 코드를 바꿀 때 |
+| 탭 자신의 권한 감시(utility 큐 타이머) | 탭을 설치한 뒤 권한을 끈다 | 실제 탭 설치가 필요하다(활성 탭은 사용자 입력 전체를 가로챈다) | 타이머가 돌지 않으면 MainActor 가 막힌 동안 제거가 늦어진다(런타임 1초 감시는 그대로 있다) | 3단계 수동 확인 |
+| 설치 때 버튼 상태 맞추기 | 탭이 제거된 동안 버튼을 뗀 뒤 다시 설치 | `installEventTap` 은 실제 탭을 만든다. 같은 함수를 쓰는 재활성화 경로는 `EventTapTests` 로 덮었다 | 설치 경로만 깨지면 다음 클릭까지 엔진 눌림 상태가 남는다 | 이벤트 탭 코드를 바꿀 때 |
+| 화면 잠금 판별 | 잠금 중 제스처 | 사용 중인 Mac 을 잠글 수 없다. 잠금 해제 상태에서 `CGSSessionScreenIsLocked` 키가 없어 거짓으로 읽히는 것만 스크래치에서 확인했다 | 잠금 중에도 키가 없으면 잠금 중 액션이 그대로 실행된다 | 3단계 수동 확인 |
+| 중복 실행 처리(`AppDelegate`) | 두 사본 실행 | 앱 시작 경로이고 다른 앱을 다시 여는 부작용이 있다 | 다시 열기가 reopen 을 보내지 않으면 나중 사본은 아무 창 없이 종료된다(먼저 사본은 그대로 동작) | 3단계 수동 확인 |

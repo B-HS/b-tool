@@ -1,19 +1,22 @@
 # FourGesture 아키텍처와 모듈 계약
 
-작성일 2026-12-12. 같은 날 계약 검토 결과를 반영해 개정했다(개정 1, 이력은 9.1 절). 2단계(엔진, 시스템, UI, 배포 병렬 구현) 동안 이 문서의 계약은 동결된다. 근거 문서는 `docs/memory/jitouch-trackpad-spec.md`(이하 사양)와 `docs/memory/platform-notes.md`(이하 플랫폼 노트)다.
+작성일 2026-12-12. 같은 날 계약 검토 결과, 3단계 통합(개정 3), 3단계 리뷰 수정(개정 4)을 반영했다(이력은 9.1 절). 2단계(엔진, 시스템, UI, 배포 병렬 구현) 동안 이 문서의 계약은 동결되었고, 7절과 8절의 병렬 작업·동결 규칙은 2단계 한정이다. 근거 문서는 `docs/memory/jitouch-trackpad-spec.md`(이하 사양)와 `docs/memory/platform-notes.md`(이하 플랫폼 노트)다.
 
 ## 1. 모듈 구조와 의존 방향
 
 | 모듈 | 위치 | 의존 | 내용 |
 | --- | --- | --- | --- |
 | GestureCore | `Packages/GestureKit/Sources/GestureCore` | Foundation | 계약 타입만 둔다. 터치 입력, 제스처 카탈로그, 이벤트, 물리 입력 협업, 액션, 설정, 인식기 프로토콜 |
-| GestureEngine | `Packages/GestureKit/Sources/GestureEngine` | GestureCore | 인식기 구현. 지금은 `InertGestureRecognizer`(이벤트 없음)와 테스트 헬퍼 `TouchFrameScript` 만 있다 |
-| FourGesture 앱 | `Sources/` | GestureCore (통합 단계부터 GestureEngine 추가) | 메뉴 막대 앱. `Sources/Core` 는 시스템 계층, `Sources/App`·`Sources/Features` 는 UI |
+| GestureEngine | `Packages/GestureKit/Sources/GestureEngine` | GestureCore | 인식기 구현. 앱이 쓰는 `TrackpadGestureRecognizer`, 테스트 헬퍼 `TouchFrameScript`(테스트 타깃이 앱 바이너리의 심볼로 링크하므로 제품에 들어 있다. 분리는 `integration-notes.md` 10절) |
+| FourGesture 앱 | `Sources/` | GestureCore, GestureEngine | 메뉴 막대 앱. `Sources/Core` 는 시스템 계층, `Sources/App`·`Sources/Features` 는 UI |
 | 앱 서비스 계약 | `Sources/Core/Contracts` | GestureCore, Foundation, Observation | 시스템과 UI 사이의 `@MainActor` 프로토콜과 상태 타입 |
 
-의존은 위에서 아래로만 흐른다: `Sources/App` → `Sources/Features` → `Sources/Core` → GestureCore. GestureEngine 은 GestureCore 만 안다. GestureCore 와 GestureEngine 은 AppKit, CoreGraphics, IOKit 을 import 하지 않는다.
+의존 방향
+- `Sources/App` 과 `Sources/Features` 는 같은 앱 모듈 안의 UI 다. `Sources/App` 이 앱을 조립하고 `Sources/Features` 의 뷰로 메뉴와 설정 창을 만든다. `Sources/Features` 의 뷰는 `Sources/App` 의 `AppModel` 을 환경 값(`@Environment(AppModel.self)`)으로 읽고, 미리보기는 `Sources/App/Preview` 의 대역을 쓴다. 그래서 두 폴더는 서로를 참조한다.
+- 두 UI 폴더는 `Sources/Core` 의 앱 서비스 계약(`Sources/Core/Contracts`)과 상태 타입에 의존한다. `Sources/Core` 는 `Sources/App`·`Sources/Features` 를 모른다. UI 가 구현해 시스템에 넘기는 `GestureFeedbackPresenting` 도 `Contracts` 의 프로토콜로만 오가므로 시스템이 UI 타입을 직접 참조하지 않는다.
+- `Sources/Core` 는 GestureCore 의 `GestureRecognizer` 프로토콜만 알고 GestureEngine 을 import 하지 않는다. GestureEngine 은 GestureCore 만 안다. GestureCore 와 GestureEngine 은 AppKit, CoreGraphics, IOKit 을 import 하지 않는다.
 
-앱 타깃은 지금 `GestureCore` product 만 링크한다. `GestureEngine` 링크와 `TrackpadGestureRecognizer` 연결은 3단계 통합에서 `project.yml` 을 고쳐 한다. 엔진이 바뀌는 동안 앱 빌드가 깨지지 않게 하려는 것이다.
+앱 타깃은 `GestureCore` 와 `GestureEngine` product 를 링크한다(3단계 통합에서 `project.yml` 에 추가). `GestureEngine` 을 import 하는 곳은 앱 조립(`Sources/App/AppDelegate.swift`, `GestureRuntime(presenter:) { TrackpadGestureRecognizer(configuration: $0) }`)과 테스트뿐이다.
 
 ## 2. 계약 타입
 
@@ -34,6 +37,8 @@
 시스템 계층(브리지)의 의무
 - MultitouchSupport 원시 값을 위 표준으로 바꿔서 넘긴다. 원시 좌표의 y 방향과 범위, 상태 번호 순서는 플랫폼 노트 미검증 1번이다. 프로브로 실기 확인한 뒤 변환식을 정하고, 엔진은 표준 좌표만 가정한다.
 - 원시 레코드를 상태로 거르지 않고 모두 `TouchFrame.contacts` 에 넣는다. 특히 상태 5(BreakTouch)를 빼면 손가락 수 전환이 한 프레임 어긋난다.
+- 모든 기기의 프레임을 빠짐없이 넘긴다. 특히 마지막 손가락이 떨어진 뒤 기기가 보내는 빈 프레임(접촉 없는 프레임)을 거르지 않는다. 엔진은 다른 기기가 입력을 쥐고 있는 동안 닿은 기기를 그 기기의 빈 프레임이 올 때까지 무시하므로, 빈 프레임이 빠지면 그 기기는 `reset()` 까지 무시된다.
+- 기기 목록을 다시 만들 때(깨우기, 세션 복귀, 핫플러그)는 매번 `reset()` 을 부른다. 빈 프레임 없이 사라진 기기의 소유와 무시 기록을 엔진에서 지우기 위해서다.
 - 시계: 모든 타임스탬프(프레임, 클릭, 스크롤, `advance(to:)`, `cancelWindowManipulation(at:)`)는 `systemUptime` 시계의 초다.
   - 프레임: MT 콜백 timestamp 가 `systemUptime` 과 같은 시계인지 프로브로 확인한다. 같으면 그 값을, 다르면 콜백 진입 시각의 `systemUptime` 을 쓴다.
   - 클릭·스크롤: CGEvent timestamp 를 쓰지 않고 이벤트 탭 콜백 진입 시각의 `systemUptime` 을 쓴다. CGEvent timestamp 는 문서상 나노초이지만 Apple Silicon 에서 mach 단위라는 보고가 있고, 이 Mac 의 timebase 는 125/3 이라 나노초로 가정하면 약 24배 어긋난다.
@@ -60,13 +65,13 @@
 | `.autoScroll` | `.began(SideScrollEdge)` | `.changed(verticalPixels:)` 양수 = 콘텐츠 위쪽으로 스크롤 | `.ended` |
 | `.characterDrawing` | `.began(method, path:)` | `.extended(point)`, `.hinted(문자 또는 nil)`, `.hintCleared` | `.ended(문자 또는 nil)`, `.cancelled` |
 
-- 한 호출이 돌려준 배열은 순서가 있다. 문자 인식 성공은 `.characterDrawing(.ended(x))` 다음에 `.discrete(.character(x))` 가 온다. `.ended(nil)` 은 인식 실패(`?`)이며 액션이 없다.
+- 한 호출이 돌려준 배열은 순서가 있다. 문자 x 를 인식하면 `.characterDrawing(.ended(x))` 가 오고, x 가 `availableGestures` 에 있을 때만 바로 뒤에 `.discrete(.character(x))` 가 온다. x 가 없으면 `.ended(x)` 만 오고 액션은 없다. `.ended(nil)` 만 인식 실패(`?`)다.
 - Three/Four-Finger Click 은 `GestureEvent` 로 오지 않고 `ClickAssessment.clickGesture` 로만 온다.
-- 짝 규칙(엔진 의무): 연속 이벤트는 `.began` 하나 뒤에 종료 이벤트(`.ended`, 그리기는 `.ended` 또는 `.cancelled`)가 정확히 하나 온다. `.began` 없이 중간·종료 이벤트를 내지 않는다. 예: 모드 진입 슬라이드는 끝났지만 아직 `.windowManipulation(.began)` 을 내기 전에 클릭이 오면, 엔진은 대기 중인 모드를 조용히 버리고 클릭을 `.suppress` 하며 이벤트를 내지 않는다.
+- 짝 규칙(엔진 의무): 연속 이벤트는 `.began` 하나 뒤에 종료 이벤트(`.ended`, 그리기는 `.ended` 또는 `.cancelled`)가 정확히 하나 온다. `.began` 없이 중간·종료 이벤트를 내지 않는다. 예: 모드 진입 슬라이드는 끝났지만 아직 `.windowManipulation(.began)` 을 내기 전에 클릭이 오면, 엔진은 대기 중인 모드를 조용히 버리고 클릭을 `.suppress` 하며 이벤트를 내지 않는다. 같은 대기 중에 손가락이 0개가 되어도(두 손가락을 함께 뗌) 대기 중인 모드를 조용히 버린다.
 - 시점(엔진 의무)
-  - `.windowManipulation(.began)` 은 진입 슬라이드 후 손가락이 하나만 남은 첫 프레임에서 낸다(사양 5.1 "대상 창 결정").
+  - `.windowManipulation(.began)` 은 진입 슬라이드 후 손가락이 하나만 남은 첫 프레임에서 낸다(사양 5.1 "대상 창 결정"). 그 전에 필터 후 손가락이 0개가 되면 대기 모드를 버리고 `.began` 을 내지 않는다(3단계 결정, `engine-review.md` 10절 4번).
   - `.autoScroll(.changed)` 는 타임스탬프 기준 10ms 이상 간격으로 낸다(사양 3.6).
-  - `.characterDrawing(.began)` 은 방식마다 다르다. 두 손가락 방식은 검증(구간 5개)을 통과한 뒤 그때까지의 경로와 함께 낸다(사양 6.1). 한 손가락 방식은 시작 동작이 성립한 순간(둘째 손가락이 떨어져 손가락이 1개가 된 프레임) `path: []` 로 바로 낸다. 남은 손가락이 커서를 움직이기 전에 시스템이 커서 위치를 저장해야 하기 때문이다.
+  - `.characterDrawing(.began)` 은 방식마다 다르다. 두 손가락 방식은 검증(구간 5개)을 통과한 뒤 그때까지의 경로와 함께 낸다(사양 6.1). 한 손가락 방식은 시작 동작이 성립한 순간(둘째 손가락이 떨어져 손가락이 1개가 된 프레임) `path: []` 로 바로 내고, 같은 호출에서 바로 뒤에 시작점 `.extended(point)` 를 낸다. 남은 손가락이 커서를 움직이기 전에 시스템이 커서 위치를 저장해야 하기 때문이다.
   - `.hinted` 는 입력이 0.3초 멈춘 시점에 `nextDeadline` 으로 낸다.
 
 ### 2.4 물리 입력 협업 (`Events/PhysicalInput.swift`)
@@ -75,11 +80,12 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
 
 - 이벤트 탭은 `leftMouseDown`/`rightMouseDown` 을 받으면 같은 직렬 컨텍스트(Mutex)에서 `buttonDown(PhysicalClick)` 을 동기 호출하고 `ClickAssessment` 를 받는다. up 은 `buttonUp` 으로 알린다. dragged 는 엔진에 보내지 않는다.
 - `ClickAssessment` 처리 규칙(시스템 의무)
-  1. `disposition == .suppress` 이면 down 을 버리고, 짝이 되는 dragged·up 도 버린다. `events` 는 처리한다(창 이동 종료, 그리기 취소 등).
-  2. 아니고 `clickGesture` 가 있으면 커서 아래 앱 기준으로 액션을 해석한다. 해석은 파이프라인 잠금 안의 스냅샷(`GestureSettings` 와 마지막 `configure` 때의 커서 아래 bundle id)만 쓴다. 탭 스레드는 AX 조회도 MainActor 호출도 하지 않는다. AX 조회는 다른 프로세스와의 IPC 라 오래 막힐 수 있고, 그러면 시스템이 `tapDisabledByTimeout` 으로 탭을 끈다. `BuiltInAction.clickConversion` 이 있는 액션(Left·Middle·Right Click, Open Link in New Tab)은 down·dragged·up 을 제자리에서 바꾼다(플랫폼 노트 d3). 그 밖의 액션은 셋을 버리고 액션을 3절의 순서 채널로 넘긴다. 해석 결과가 없거나 `.none` 이면 통과시킨다.
-  3. 그 외에는 통과.
-- 엔진 의무: `clickGesture` 는 버튼이 내려갈 때 필터 후 손가락이 정확히 3개 또는 4개면 바인딩과 무관하게 채운다. 이 클릭이 있었던 터치에서는 Three/Four-Finger Tap 을 내지 않는다. 물리 버튼 눌림 상태(One-Fix-Press 변형, One-Fix One-Slide 취소, 그리기 시작 조건)는 `buttonDown`/`buttonUp` 으로만 안다. One-Fix 탭 대기 중 마우스 다운 억제는 사양 4절의 좁힌 범위(대기 중이거나 방금 발동)로 한다.
-- 스크롤: 이벤트 탭은 실제 스크롤마다 `assessScroll(ScrollSample)` 을 호출한다. 엔진은 자동 스크롤과 반대이거나 0 인 스크롤, 세 손가락 스와이프 중 스크롤을 `.suppress` 로 돌려준다. N 손가락 클릭을 가운데 클릭으로 바꾸는 동안의 스크롤 억제는 변환을 아는 시스템이 직접 한다.
+  1. `events` 는 `disposition` 과 무관하게 항상 순서 채널로 보낸다. 클릭이 일으킨 종료(창 이동 종료, 그리기 취소)뿐 아니라 클릭 시각에 정산된 판정(미뤄 둔 Four-Finger Tap 확인 등)도 들어 있어 `.pass` 와 함께 올 수 있다. `TouchPipeline.buttonDown` 이 결정을 내리기 전에 잠금 안에서 보낸다.
+  2. `disposition == .suppress` 이면 down 을 버리고, 짝이 되는 dragged·up 도 버린다.
+  3. 아니고 `clickGesture` 가 있으면 커서 아래 앱 기준으로 액션을 해석한다. 해석은 파이프라인 잠금 안의 스냅샷(`GestureSettings` 와 마지막 `configure` 때의 커서 아래 bundle id)만 쓴다. 탭 스레드는 AX 조회도 MainActor 호출도 하지 않는다. AX 조회는 다른 프로세스와의 IPC 라 오래 막힐 수 있고, 그러면 시스템이 `tapDisabledByTimeout` 으로 탭을 끈다. `BuiltInAction.clickConversion` 이 있는 액션(Left·Middle·Right Click, Open Link in New Tab)은 down·dragged·up 을 제자리에서 바꾼다(플랫폼 노트 d3). 그 밖의 액션은 셋을 버리고 액션을 3절의 순서 채널로 넘긴다. 해석 결과가 없거나 `.none` 이면 통과시킨다.
+  4. 그 외에는 통과.
+- 엔진 의무: `clickGesture` 는 버튼이 내려갈 때 필터 후 손가락이 정확히 3개 또는 4개면 바인딩과 무관하게 채운다. 이 클릭이 있었던 터치에서는 Three/Four-Finger Tap 을 내지 않는다. 물리 버튼 눌림 상태(One-Fix-Press 변형, One-Fix One-Slide 취소, 그리기 시작 조건)는 `buttonDown`/`buttonUp` 으로만 안다. One-Fix 탭 대기 중 마우스 다운 억제는 사양 4절의 좁힌 범위(대기 중이거나 방금 발동)로 하고, 왼쪽 버튼에만 적용한다. 오른쪽(보조)·가운데 버튼은 통과한다.
+- 스크롤: 이벤트 탭은 실제 스크롤마다 `assessScroll(ScrollSample)` 을 호출한다. 엔진은 자동 스크롤과 반대이거나 0 인 스크롤, 세 손가락 스와이프 중의 연속 스크롤(`ScrollSample.isContinuous`)을 `.suppress` 로 돌려준다. "세 손가락 스와이프 중" 은 마지막 프레임의 필터 후 손가락이 정확히 3개이고 Three-Swipe 네 방향 중 하나라도 `availableGestures` 에 있는 것이다. 휠 스크롤(`isContinuous == false`)은 이 규칙으로 막지 않는다(3단계 결정, `engine-review.md` 10절 7번). N 손가락 클릭을 가운데 클릭으로 바꾸는 동안의 스크롤 억제는 변환을 아는 시스템이 직접 한다.
 - FourGesture 가 직접 post 한 합성 이벤트는 엔진에 보고하지 않는다(이벤트 user data 필드로 표시해 거른다).
 
 ### 2.5 액션 (`Actions/`)
@@ -119,16 +125,16 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
 | `configure(_:) -> [GestureEvent]` | 설정, 커서 아래 앱, 최전면 앱이 바뀔 때. 아래 "구성 변경" 규칙 |
 | `process(_ frame:) -> [GestureEvent]` | MT 콜백마다 |
 | `advance(to:) -> [GestureEvent]` | 프레임 없이 시간이 흘러야 할 때. `nextDeadline` 시각에 시스템이 호출한다. timestamp 가 직전에 본 값보다 늦지 않으면 아무것도 하지 않는다 |
-| `nextDeadline: TimeInterval?` | 다음 시간 판정 시각. Four-Finger Tap 의 T/2 확인, 문자 힌트 0.3초, 엄지 대기 T 등. `nil` 이 아니면 직전에 본 timestamp 보다 늦다. timestamp 가 이 시각 이후인 어떤 호출이든 먼저 이 판정을 끝낸다 |
+| `nextDeadline: TimeInterval?` | 다음 시간 판정 시각. Four-Finger Tap 의 T/2 확인, 문자 힌트 0.3초 등. `nil` 이 아니면 직전에 본 timestamp 보다 늦다. `assessScroll` 을 뺀 모든 호출은 timestamp 가 이 시각 이상이면 먼저 이 판정을 끝낸다 |
 | `buttonDown(_:) -> ClickAssessment`, `buttonUp(_:) -> [GestureEvent]` | 이벤트 탭 |
-| `assessScroll(_:) -> InputDisposition` | 이벤트 탭 |
+| `assessScroll(_:) -> InputDisposition` | 이벤트 탭. 이벤트를 돌려줄 수 없으므로 기한을 정산하지 않고, 인식기의 "직전에 본 timestamp"(`advance` 와 `nextDeadline` 의 기준)에도 영향을 주지 않는다 |
 | `cancelWindowManipulation(at:) -> [GestureEvent]` | 시스템이 대상 창을 못 찾거나 크기 조절이 실패했을 때 |
-| `reset() -> [GestureEvent]` | 잠자기, 기기 목록 재생성, 트랙패드 끔 |
+| `reset() -> [GestureEvent]` | 잠자기, 기기 목록 재생성(매번), 세션 비활성, 트랙패드 끔 |
 
 - 결정성: 값 타입이고 잠금, I/O, 시계 읽기가 없다. 출력은 호출 순서와 넘긴 타임스탬프로만 정해진다.
 - 타임스탬프 단조성
   - 기기별 MT 스레드, 이벤트 탭 스레드, 타이머가 도착 순서대로 Mutex 에 들어오므로 원시 timestamp 는 서로 섞인다(두 기기의 프레임, 탭 전달 지연, 늦게 도착한 `advance`).
-  - 파이프라인(시스템)이 Mutex 안에서 모든 호출의 timestamp 를 `max(t, 직전에 넘긴 t)` 로 clamp 한 뒤 인식기를 호출한다. 그래서 인식기가 보는 timestamp 는 줄어들지 않고, 같은 값이 연달아 오는 것은 정상이다.
+  - 파이프라인(시스템)이 Mutex 안에서 모든 호출의 timestamp 를 `max(t, 직전에 넘긴 t)` 로 clamp 한 뒤 인식기를 호출한다. 그래서 인식기가 보는 timestamp 는 줄어들지 않고, 같은 값이 연달아 오는 것은 정상이다. 파이프라인은 스크롤 timestamp 도 clamp 하므로 파이프라인의 최신 값은 스크롤로 앞당겨질 수 있지만, 인식기의 최신 값은 스크롤로 움직이지 않는다.
   - 인식기는 어느 호출도 timestamp 때문에 버리거나 no-op 으로 처리하지 않는다. 특히 `buttonDown`, `buttonUp`, `assessScroll`, `cancelWindowManipulation` 은 항상 정상 처리한다. 예외는 `advance(to:)` 하나로, 직전 값 이하이면 no-op 이다.
 - 직렬성: 모든 요구 사항은 한 직렬 컨텍스트(파이프라인의 `Mutex`)에서 호출된다. 어느 스레드에서 호출될지는 정하지 않는다. 이벤트 탭이 결과를 기다리므로 호출당 처리는 손가락 수에 비례하는 짧은 시간이어야 한다.
 - 구성 변경
@@ -155,7 +161,7 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
 | `GestureFeedbackPresenting` | `present(CharacterDrawingEvent)`, `showWindowManipulation(_:at:)`, `moveWindowManipulationIndicator(to:)`, `hideWindowManipulation()`, `presentActionFailure(_:)`. 위치는 AppKit 전역 화면 좌표(`NSEvent.mouseLocation` 과 같은 공간) |
 | `AppServices` | 위 네 서비스(설정, 런타임, 권한, 로그인 항목)의 묶음 |
 
-- 권한과 이벤트 탭 수명: `GestureRuntime` 이 `start(with:)` 이후 `AXIsProcessTrusted()` 를 직접 감시한다(권한이 없을 때와 탭이 켜져 있을 때 1초 간격, 앱 활성화 때). 권한이 생기면 탭을 만들고, 잃으면 즉시 `tapEnable(false)` + `CFMachPortInvalidate` 로 없앤다(플랫폼 노트 b3). 결과는 `status.isEventTapActive` 로 알린다. `AppModel` 은 권한 때문에 `start` 를 다시 부르지 않는다. `AccessibilityPermissionMonitor` 는 UI 표시용으로 따로 같은 값을 읽는다.
+- 권한과 이벤트 탭 수명: `GestureRuntime` 이 `start(with:)` 이후 `AXIsProcessTrusted()` 를 직접 감시한다(1초 간격, 앱 활성화 때). 탭은 권한이 있고, 인식이 켜져 있고(`isEnabled && isTrackpadEnabled`), 트랙패드가 1개 이상일 때만 둔다. 조건이 깨지면 즉시 `tapEnable(false)` + `CFMachPortInvalidate` 로 없앤다(플랫폼 노트 b3). 탭이 있는 동안에는 `EventTap` 이 MainActor 와 무관한 utility 큐에서도 1초마다 권한을 읽어, 권한이 사라지면 그 자리에서 탭을 없앤다(MainActor 가 AX 호출로 막혀도 제거가 늦어지지 않게). 결과는 `status.isEventTapActive` 로 알린다. `AppModel` 은 권한 때문에 `start` 를 다시 부르지 않는다. `AccessibilityPermissionMonitor` 는 UI 표시용으로 따로 같은 값을 `refresh()` 이후 1초마다 읽는다.
 - `touchFrames()`: `start(with:)` 와 `stop()` 사이에는 인식 활성 여부(`isEnabled`, `isTrackpadEnabled`)와 무관하게 프레임을 보낸다. 스트림을 읽는 동안 런타임은 기기를 켜 둔다. Auto Set 보정 중에는 두 손가락 탭이 One-Fix 탭을 일으키므로 UI 가 인식을 끈 저장하지 않은 사본을 `apply` 하고, 끝나면 저장된 설정을 다시 `apply` 한다. 사양처럼 간격을 1.0 으로 올리는 방법은 0.45 상한 때문에 쓸 수 없다.
 - `present(_:)`: UI 는 `.began` 을 받은 순간 커서가 있는 화면(`NSEvent.mouseLocation`)을 골라 그리기가 끝날 때까지 그 화면에 오버레이를 둔다. 시스템은 커서를 숨기거나 옮기기 전에 `present(.began)` 을 호출한다(4절 5번).
 - `MultitouchAvailability.framesNotReceived`: 기기는 동작 중인데 트랙패드를 쓰는 정황(예: 연속 스크롤 이벤트, 트랙패드 출처의 마우스 이동)이 있는데도 프레임이 오지 않는 상태다. 입력 모니터링 권한이 프레임을 막는 경우를 위한 중립 상태다(플랫폼 노트 b2, 미검증 2번). 판정 방법은 시스템 트랙이 실기 프로브로 정한다. 입력 모니터링이 필요하다고 확인되어 설정 화면 열기 같은 동작이 더 필요하면 3단계에서 계약에 추가한다.
@@ -174,7 +180,7 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
 | ui | `GestureFeedbackOverlay: GestureFeedbackPresenting` | `init()` |
 | ui | `AppModel` (`@MainActor @Observable`) | `init(services: AppServices)` |
 
-2단계 동안 시스템 트랙은 `Sources/Core` 안의 자체 대역 인식기로, UI 트랙은 `Sources/App` 안의 미리보기용 서비스 대역으로 작업한다(이름 규칙은 7.2 절). 이 조합이 Swift 6 strict concurrency 에서 경고 없이 컴파일되는 것을 스크래치 타입체크로 확인했다(대역 구현, `@Bindable` 모델, `Mutex<any GestureRecognizer>` 파이프라인).
+2단계 동안 시스템 트랙은 `Sources/Core` 안의 자체 대역 인식기(`StubGestureRecognizer`)로, UI 트랙은 `Sources/App` 안의 미리보기용 서비스 대역으로 작업했다(이름 규칙은 7.2 절). 3단계 통합에서 앱 조립을 `TrackpadGestureRecognizer` 로 바꾸고 대역 인식기를 지웠다. 파이프라인 단위 테스트는 `Tests/Core/Support/PipelineRecordingRecognizer.swift` 를, 전체 경로 테스트(`Tests/Integration`)는 실제 엔진을 쓴다.
 
 ## 3. 스레드 모델
 
@@ -183,7 +189,7 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
 | MT 기기별 전용 스레드 | 원시 레코드를 `TouchFrame` 으로 복사 → 파이프라인 `Mutex` 안에서 timestamp clamp, `process`, 결과를 순서 채널에 yield |
 | 이벤트 탭 전용 스레드 | 같은 `Mutex` 안에서 timestamp clamp, `buttonDown`/`buttonUp`/`assessScroll`, 스냅샷으로 클릭 액션 해석, 결과를 순서 채널에 yield → 그 자리에서 통과·억제·변환 결정. MainActor 를 기다리지 않고 AX 를 조회하지 않는다 |
 | 시스템 타이머(직렬 큐) | `nextDeadline` 에 맞춰 `Mutex` 안에서 `advance(to: 그 순간의 systemUptime)`. 결과를 순서 채널에 yield. 판정이 아직 남아 있으면(타이머가 일찍 울림) 다시 건다 |
-| MainActor | 순서 채널의 단일 소비 루프: 액션 실행, AX 창 조작, 오버레이. 그 밖에 설정 저장, 커서 아래 앱 조회와 `configure` 요청, `cancelWindowManipulation`·`reset` 호출 |
+| MainActor | 순서 채널의 단일 소비 루프: 액션 실행, AX 창 조작, 오버레이. 그 밖에 설정 저장, 커서 아래 앱 조회 요청(조회 자체는 전용 큐)과 `configure` 요청, `cancelWindowManipulation`·`reset` 호출 |
 
 - 파이프라인(`final class ...: Sendable`, 저장 속성은 `let` + `Mutex`/`Atomic`)은 앱 수명 동안 살아 있다. refcon 은 이 객체를 가리킨다(플랫폼 노트 a7, f).
 - Mutex 가 보호하는 상태: 인식기(`any GestureRecognizer`), 마지막으로 넘긴 timestamp, 설정 스냅샷(`GestureSettings`), 마지막 `configure` 때의 커서 아래·최전면 bundle id, 순서 채널의 continuation. 인식기는 Sendable 값이라 `Mutex` 에 넣는다. GestureCore 의 모든 공개 타입은 Sendable 값 타입이다.
@@ -195,14 +201,14 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
 ## 4. 이벤트 흐름
 
 1. 프레임: MT 콜백 → `TouchFrame` → (Mutex) clamp, `process` → `[GestureEvent]` → 순서 채널 → MainActor.
-2. 이산 이벤트: `settings.resolvedAction(for:cursorBundleIdentifier:frontmostBundleIdentifier:)` 로 액션을 구한다. `nil`·`.none` 이면 무시한다. 트랙패드 제스처의 키 합성 액션은 사양 7.2 대로 커서 아래 창을 먼저 활성화한다. `holdsPhysicalPress` 제스처는 액션 뒤 왼쪽 버튼 업을 합성한다.
+2. 이산 이벤트: `settings.resolvedAction(for:cursorBundleIdentifier:frontmostBundleIdentifier:)` 로 액션을 구한다. `nil`·`.none` 이면 무시한다. 트랙패드 제스처의 키 합성 액션은 사양 7.2 대로 커서 아래 창을 먼저 활성화한다. 활성화하지 못하면(커서 아래에 창이 없거나 앞으로 가져오지 못했고, 그 요소의 앱이 최전면도 아니면) 그 액션의 나머지 단계를 실행하지 않는다. 바인딩은 커서 아래 앱으로 해석했는데 키가 최전면 앱에 가는 것을 막기 위해서다. 화면이 잠겨 있으면 어떤 액션도 실행하지 않는다. `holdsPhysicalPress` 제스처는 액션 뒤 왼쪽 버튼 업을 합성한다.
 3. 창 이동·크기 조절: `.began` 에서 커서 아래 창과 커서 위치를 기록하고 표시기를 띄운다. 이후 커서 이동에 따라 AX 로 창을 옮기거나 키운다. 대상 창이 없거나 크기 설정이 실패하면 `cancelWindowManipulation` 을 부른다. `.modeChanged` 는 표시기만 바꾼다. `.ended` 에서 정리한다. 모드 중 물리 클릭은 엔진이 `.suppress` + `.ended` 로 돌려준다. 진행 중이 아닐 때 온 `.modeChanged`·`.ended` 는 무시한다.
 4. 자동 스크롤: `.began` 에서 방향 억제 상태를 시작하고, `.changed` 마다 픽셀 스크롤 이벤트를 post 한다. `.ended` 에서 끝낸다.
 5. 문자 그리기: 모든 `.characterDrawing` 이벤트를 `GestureFeedbackPresenting.present` 로 넘긴다. 한 손가락 방식은 `.began` 을 받으면 바로 커서 위치를 저장하고, `present(.began)` 을 부른 뒤 커서를 숨긴다. `.ended`/`.cancelled` 에서 커서를 저장한 위치로 되돌린다. `.began` 이 MT 스레드에서 MainActor 까지 오는 몇 ms 동안 손가락이 커서를 조금 움직일 수 있다. 실기에서 어긋남이 보이면 시스템 트랙은 MT 콜백(잠금 안)에서 커서 위치를 읽어 이벤트와 함께 채널로 보내는 방식으로 바꿔도 된다. `.discrete(.character)` 는 2번과 같다(최전면 앱 기준, 창 활성화 없음).
 6. 클릭·스크롤: 2.4 절.
 7. 시간: 매 호출 뒤 잠금 안에서 `nextDeadline` 을 읽어 타이머를 다시 건다.
-8. 설정과 맥락: UI 의 `AppModel` 이 `GestureSettings` 를 바꾸면 `SettingsPersisting.save` 와 `GestureRuntimeControlling.apply` 를 부른다. 런타임은 설정 스냅샷을 Mutex 에 넣고, 커서 아래 앱이나 최전면 앱이 바뀔 때(최소한 손가락 수가 0 에서 1 로 바뀔 때) 구성을 다시 만들어 `configure` 한다. 2.7 절의 구성 변경 규칙 때문에 이 재구성은 진행 중인 모드를 끝내지 않는다.
-9. 수명: 잠자기·기기 재생성·트랙패드 끔에서 `reset()` 이 돌려준 종료 이벤트를 순서 채널로 보내 3~5번처럼 처리한다.
+8. 설정과 맥락: UI 의 `AppModel` 이 `GestureSettings` 를 바꾸면 `SettingsPersisting.save` 와 `GestureRuntimeControlling.apply` 를 부른다. 런타임은 설정 스냅샷을 Mutex 에 넣고, 커서 아래 앱이나 최전면 앱이 바뀔 때 구성을 다시 만들어 `configure` 한다. 커서 아래 앱은 모든 기기의 손가락 수 합이 0 에서 1 이상이 될 때(`touchBegan`)와 다시 0 이 될 때(`touchEnded`) 조회한다. 조회는 비동기라 터치 첫 프레임에는 직전 조회 결과가 쓰인다. 뗄 때도 조회하는 것은 포인팅으로 커서를 다른 앱 위로 옮긴 뒤 이어지는 터치가 첫 프레임부터 그 앱의 구성을 쓰게 하려는 것이다(3단계 통합에서 추가, Side Scroll 처럼 첫 프레임에 진입을 판정하는 제스처 때문). 2.7 절의 구성 변경 규칙 때문에 이 재구성은 진행 중인 모드를 끝내지 않는다.
+9. 수명: 잠자기·기기 재생성·세션 비활성·트랙패드 끔에서 `reset()` 이 돌려준 종료 이벤트를 순서 채널로 보내 3~5번처럼 처리한다.
 
 ## 5. 사양 대조표
 
@@ -293,15 +299,17 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
 
 | 디렉터리 | 책임 |
 | --- | --- |
-| `Contracts` | 동결된 앱 서비스 계약. 시스템 트랙도 수정하지 않는다 |
-| `Multitouch` | `dlopen`/`dlsym` 브리지, 필수 심볼 검사, 기기 열거와 분류, 콜백 등록·해제, 원시 레코드 → `TouchFrame` 변환(거르지 않음, 시계 변환), IOKit 핫플러그, 파이프라인(Mutex 안의 인식기·timestamp clamp·설정 스냅샷·순서 채널), `framesNotReceived` 판정 |
-| `Events` | 이벤트 탭 전용 스레드, `ClickAssessment` 처리와 짝 맞추기, 스냅샷 기반 클릭 액션 해석, 클릭 변환, 스크롤 억제, 탭 재활성화, 키·마우스·스크롤·미디어 키 합성 |
+| `Contracts` | 앱 서비스 계약(2단계 동안 동결) |
+| `Multitouch` | `dlopen`/`dlsym` 브리지, 필수 심볼 검사, 기기 열거와 분류, 콜백 등록·해제, 원시 레코드 → `TouchFrame` 변환(거르지 않음, 시계 변환), IOKit 핫플러그, 파이프라인(Mutex 안의 인식기·timestamp clamp·설정 스냅샷·순서 채널), 스냅샷 기반 클릭 액션 해석(`TouchPipeline.buttonDown` → `ClickDecision`. 해석과 채널 yield 가 같은 잠금 안에서 일어나야 해서 여기에 둔다), 터치 시작·끝 알림, `framesNotReceived` 판정 |
+| `Events` | 이벤트 탭 전용 스레드, `ClickDecision` 적용과 down·dragged·up 짝 맞추기, 클릭 변환, 스크롤 억제, 탭 재활성화, 키·마우스·스크롤·미디어 키 합성 |
 | `Actions` | `GestureAction` 실행기, 앱별 키 예외(사양 7.2), Finder Quit 의 AX 창 닫기, 자판 배열 대응, 파일·URL·앱·스크립트 열기, Dock 알림(`CoreDockSendNotification`)과 대체 경로 |
 | `Windows` | 커서 아래 요소와 앱 조회, 창 활성화, AX 창 이동·크기·전체 화면·최소화·확대, Maximize 계열 원래 크기 기억, Move / Resize 진행 |
 | `Settings` | `JSONSettingsStore`(읽지 못한 파일 백업), 로그 수준 적용 |
-| `System` | `GestureRuntime` 조립, 권한 감시와 이벤트 탭 생성·제거, `AccessibilityPermissionMonitor`, `SMAppService` 로그인 항목, 잠자기·깨우기·세션 수명, 트랙패드 시스템 설정 읽기와 충돌 계산 |
+| `System` | `GestureRuntime` 조립, 부작용 경계(`SystemEffects`: 이벤트 탭, 액션, 창 조작, 자동 스크롤, 그리기 커서, 커서 아래 앱 조회), 권한 감시와 이벤트 탭 생성·제거, `AccessibilityPermissionMonitor`, `SMAppService` 로그인 항목, 잠자기·깨우기·세션 수명, 트랙패드 시스템 설정 읽기와 충돌 계산 |
 
-## 7. 2단계 트랙별 소유 범위
+## 7. 2단계 트랙별 소유 범위 (2단계 한정)
+
+이 절의 소유 범위와 7.2 절, 8절은 2단계 병렬 구현 동안의 규칙이고 3단계부터는 적용하지 않는다. 기록으로 남긴다. 7.1 절의 검증 명령은 CI 와 단계 사이 검증에 계속 쓴다.
 
 | 트랙 | 쓸 수 있는 경로 |
 | --- | --- |
@@ -325,7 +333,7 @@ xcodebuild -project FourGesture.xcodeproj -scheme FourGesture -configuration Deb
 xcodebuild -project FourGesture.xcodeproj -scheme FourGesture -configuration Debug -derivedDataPath build -destination 'platform=macOS' test
 ```
 
-### 7.2 2단계 병렬 작업 규칙
+### 7.2 2단계 병렬 작업 규칙 (2단계 한정)
 
 시스템 트랙과 UI 트랙은 같은 앱 타깃·모듈에 동시에 쓴다. 같은 `-derivedDataPath build` 로 동시에 빌드하면 Xcode 빌드 DB 잠금 오류가 나고, 서로의 작성 중 파일 때문에 자기 잘못이 아닌 실패를 볼 수 있다.
 
@@ -349,7 +357,9 @@ xcodebuild -project FourGesture.xcodeproj -scheme FourGesture -configuration Deb
   - `Constants`, `Log`, `Helpers` 같은 범용 이름의 최상위 타입은 만들지 않는다. 상수는 쓰는 타입 안에 둔다.
   - `Logger`, `Bundle`, `NSScreen` 등 공용 타입의 확장에 넣는 static 멤버와 그 파일 이름은 트랙 접두사로 시작한다(시스템 `core`, UI `ui`. 예: `Logger.coreEventTap`, `Logger.uiSettings`, `Logger+Core.swift`).
 
-## 8. 계약 파일과 동결 규칙
+## 8. 계약 파일과 동결 규칙 (2단계 한정)
+
+3단계 통합은 메인이 승인한 범위에서 계약 문구(GestureCore 문서 주석, 이 문서)와 `project.yml` 을 고쳤다(9.1 절 개정 3). 아래 규칙 3(저장 형식 불변)은 단계와 무관하게 계속 지킨다.
 
 동결 파일(2단계 동안 어느 트랙도 수정하지 않는다)
 
@@ -381,7 +391,8 @@ xcodebuild -project FourGesture.xcodeproj -scheme FourGesture -configuration Deb
 - 우선 규칙은 하나로 통일했다. 사양 8.3 은 클릭류와 모드 진입에 "앱 항목에 있으면(꺼져 있어도) 전역을 보지 않는" 더 단순한 조회를 쓰지만, FourGesture 는 모든 제스처에 4단계 규칙을 적용한다. 사용자가 보기에 같은 체크박스가 제스처마다 다르게 동작하지 않게 하려는 것이다.
 - 앱은 프로세스 이름이 아니라 bundle id 로 식별한다. Jitouch 의 Chrome, Word 별칭 처리가 필요 없다.
 - 문자 제스처 액션 목록 제한(사양 7.1)은 `isOfferedForCharacterGestures` 로 UI 에만 적용하고 저장·실행은 막지 않는다. Brightness, New·Open·Save·Copy·Paste·New Tab 은 트랙패드 메뉴에도 보여도 된다(사양 7.1 의 엔진 전용 액션).
-- 기본 바인딩은 사양 2.82.1 코드 기본값을 따른다. Three-Finger Tap(Middle Click)은 시스템 기본값 "3손가락 탭으로 찾아보기" 와 겹치므로 `systemGestureConflicts` 로 안내한다.
+- 기본 바인딩은 사양 2.82.1 코드 기본값을 따른다. Three-Finger Tap(Middle Click)은 시스템 기본값 "3손가락 탭으로 찾아보기" 와 겹치므로 `systemGestureConflicts` 로 안내한다. 3손가락 드래그(손쉬운 사용 설정, 기본 꺼짐)를 켠 사용자에게는 One-Fix Two-Slide-Down·One-Fix-Press Two-Slide-Down 도 겹친다고 안내한다. 시스템 드래그의 마우스 다운을 엔진이 물리 클릭과 구별하지 못해 Close Tab 이 Quit 으로 바뀔 수 있기 때문이다(`engine-review.md` 10절 6번).
+- 시스템의 엄지와 세 손가락 오므리기(앱, `SystemTrackpadGesture.fourFingerPinch`)는 Three-Swipe-Down·Four-Swipe-Down 과, 펼치기(데스크탑 보기, `.fiveFingerPinch`)는 Three-Swipe-Up·Four-Swipe-Up 과 겹친다고 안내한다. 엄지가 아래 엄지로 걸러지면 세 손가락 스와이프로, 걸러지지 않으면 네 손가락 스와이프로 인식된다(합성 입력으로 확인, `SystemGestureFalsePositiveTests.testThumbAndThreeFingerPinchEmitsOnlyVerticalSwipes`). case 이름은 시스템 설정 키(`TrackpadFourFingerPinchGesture`, `TrackpadFiveFingerPinchGesture`)를 따른다.
 - 테스트는 vslight 관례대로 XCTest 를 쓴다.
 - 타임스탬프는 모두 `systemUptime` 시계이고, 단조성은 파이프라인의 clamp 로 보장한다. 인식기가 오래된 입력을 버리면 클릭이 상태 변경 없이 `.pass` 되어 모드 종료, 그리기 취소, One-Fix 탭 억제, 세 손가락 클릭 뒤 탭 억제가 조용히 깨지기 때문이다.
 - Apple Events 는 쓰지 않는다(플랫폼 노트 g). entitlement 파일과 `NSAppleEventsUsageDescription` 을 두지 않아 서명은 vslight `release.yml` 과 같다. 대가로 다른 앱을 제어하는 `.scpt` 는 지원하지 않는다. Finder Quit 은 AX 로 창을 닫는다. 이 동작들은 실기에서 확인해야 한다. 사용자가 스크립트 지원을 원하면 entitlement(`com.apple.security.automation.apple-events`), `NSAppleEventsUsageDescription`, `project.yml` 의 `CODE_SIGN_ENTITLEMENTS`, release 서명의 `--entitlements` 를 함께 추가한다.
@@ -391,5 +402,7 @@ xcodebuild -project FourGesture.xcodeproj -scheme FourGesture -configuration Deb
 
 | 개정 | 날짜 | 내용 |
 | --- | --- | --- |
+| 4 | 2026-12-12 | 3단계 리뷰 수정(`docs/bug/review-2026-12-12.md`): 커서 아래 창 활성화 실패 시 액션 생략, 화면 잠금 중 액션 생략, 이벤트 탭 설치 조건(권한 + 인식 켜짐 + 트랙패드)과 MainActor 밖 권한 감시, 3손가락 드래그 겹침 확대, 쓰이지 않던 `InertGestureRecognizer`·`GestureRecognizerConfiguration.disabled` 삭제 |
+| 3 | 2026-12-12 | 3단계 통합: 앱이 GestureEngine 을 링크하고 `TrackpadGestureRecognizer` 를 쓴다(대역 인식기 삭제). 계약 문구 정정 6건(`assessScroll` 은 기한 정산·최신 timestamp 와 무관, `ClickAssessment.events` 는 disposition 과 무관하게 순서 채널로, 사용 불가 문자는 `.ended(x)` 만, 한 손가락 그리기 `.began` 뒤 같은 호출의 `.extended`, One-Fix 탭 클릭 억제는 왼쪽 버튼만, 모든 기기의 빈 프레임 전달과 기기 목록 재생성 때 `reset()`). 동작 변경 3건(대기 중 손가락 0개면 창 이동 대기 모드 버림, 세 손가락 스크롤 억제는 연속 스크롤만, 엄지와 세 손가락 오므리기·펼치기 충돌 안내). 커서 아래 앱을 터치 끝에도 조회. 1절 의존 방향, 6절 표 정정. 7·8절은 2단계 한정 |
 | 2 | 2026-12-12 | 메인 결정 반영: release 트랙 소유 범위에 `Resources/**` 추가, 2단계 앱 타깃 작업을 시스템 → UI 순서로 직렬화 |
 | 1 | 2026-12-12 | 계약 검토 반영: 타임스탬프 clamp 와 `advance` no-op 규칙, 클릭·스크롤 시각 출처, 연속 이벤트 짝 규칙, 순서 채널, `availableGestures` 는 진입만 막음, 한 손가락 그리기 즉시 `.began`, Apple Events 미사용과 Finder Quit AX 처리, `MultitouchAvailability.framesNotReceived`, 손가락 수 규칙, `touchFrames` 는 인식 여부와 무관, 관대한 설정 디코드와 백업 의무, 탭 스레드 스냅샷 규칙, 엔진 테스트 fixture 리소스, 권한 감시 주체, 2단계 병렬 빌드 규칙 |

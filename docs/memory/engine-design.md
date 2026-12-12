@@ -1,6 +1,6 @@
 # GestureEngine 인식기 설계
 
-작성일 2026-12-12. 2단계 엔진 1(뼈대, One-Fix·Two-Fix·N 손가락 탭과 클릭)과 엔진 2(스와이프, 핀치, 순차 터치, 가장자리 스크롤, 문자 인식)의 결과다. 같은 날 검토에서 고친 내용(장치 무시, 왼쪽 버튼 클릭 억제, 실제 착지·떼기 조건)을 반영했다. 사양 대조표와 검토 기록은 `docs/memory/engine-review.md` 에 있다. 근거 문서는 `docs/memory/architecture.md`(이하 계약)와 `docs/memory/jitouch-trackpad-spec.md`(이하 사양)다. 3단계 통합 담당은 11절을 먼저 읽는다.
+작성일 2026-12-12. 2단계 엔진 1(뼈대, One-Fix·Two-Fix·N 손가락 탭과 클릭)과 엔진 2(스와이프, 핀치, 순차 터치, 가장자리 스크롤, 문자 인식)의 결과다. 같은 날 검토에서 고친 내용(장치 무시, 왼쪽 버튼 클릭 억제, 실제 착지·떼기 조건)과 3단계 통합에서 메인이 정한 동작 변경 2건(대기 중 손가락 0개면 창 이동 대기 모드 버림, 세 손가락 스크롤 억제는 연속 스크롤만)을 반영했다. 사양 대조표와 검토 기록은 `docs/memory/engine-review.md` 에 있다. 근거 문서는 `docs/memory/architecture.md`(이하 계약)와 `docs/memory/jitouch-trackpad-spec.md`(이하 사양)다. 3단계 통합 담당은 11절을 먼저 읽는다.
 
 ## 1. 범위
 
@@ -18,7 +18,7 @@
 | `SurfaceGeometry.swift` | `SurfaceVector`, `TouchPoint` 의 거리·평균·대각 순위(x+y)·좌우 반전 |
 | `OneFixTapRecognizer.swift` | One-Fix Left/Right-Tap, 탭 대기 중 클릭 억제 판정 |
 | `OneFixSlideDetector.swift` | One-Fix One-Slide 동작 판정. 모드 진입과 모드 종료 두 곳에서 쓴다 |
-| `WindowManipulationSession.swift` | Move / Resize 모드: 시작 대기, `.began`, 전환 탭, 종료 탭, 종료 슬라이드 |
+| `WindowManipulationSession.swift` | Move / Resize 모드: 시작 대기(손가락이 0개가 되면 조용히 버림), `.began`, 전환 탭, 종료 탭, 종료 슬라이드 |
 | `OneFixTwoSlideRecognizer.swift` | One-Fix(-Press) Two-Slide-Up/Down |
 | `TwoFixDoubleTapRecognizer.swift` | Two-Fix Index/Middle/Ring-Double-Tap |
 | `TwoFixOneSlideRecognizer.swift` | Two-Fix One-Slide-Up/Down/Left/Right |
@@ -33,9 +33,8 @@
 | `CharacterClassifier.swift` | 경로 → 문자 판정(10절). 판정은 힌트 시점과 그리기 종료 때만 돈다 |
 | `CharacterStrokeTemplates.swift` | 문자 39개의 획 템플릿(10.2절) |
 | `TouchFrameScript.swift` | 테스트 헬퍼. 엔진 1 이 `touchDown` 에 `majorAxis`·`minorAxis`, 엔진 2 가 `angle` 인자를 더했다(기본값이 있어 기존 호출 호환) |
-| `InertGestureRecognizer.swift` | 변경 없음 |
 
-공개 API 는 `TrackpadGestureRecognizer`, `InertGestureRecognizer`, `TouchFrameScript` 뿐이다. 나머지는 모두 internal 이다.
+공개 API 는 `TrackpadGestureRecognizer`, `TouchFrameScript` 뿐이다. 나머지는 모두 internal 이다. 이벤트를 내지 않던 `InertGestureRecognizer` 는 2단계 시스템 대역이 사라진 뒤 쓰는 곳이 없어 3단계 리뷰에서 지웠다(그것만 쓰던 `GestureRecognizerConfiguration.disabled` 도 함께). `TouchFrameScript` 는 테스트 헬퍼지만 앱 테스트 타깃이 앱 바이너리의 심볼로 링크하므로 제품 라이브러리에 남아 있다(분리 방법은 `integration-notes.md` 10절).
 
 ## 3. 처리 흐름
 
@@ -81,7 +80,7 @@ T 는 `tapDuration`. "정지" 는 착지(또는 기준) 위치에서 0.032 미�
 
 ## 5. 우선순위와 중재 (한곳: `TrackpadGestureRecognizer.recognize`, `recognizeGestures`)
 
-1. 창 이동 모드가 대기 또는 활성이면 다른 계열은 프레임을 보지 않는다.
+1. 창 이동 모드가 대기 또는 활성이면 다른 계열은 프레임을 보지 않는다. 대기 중에 필터 후 손가락이 0개가 되면 대기 모드를 이벤트 없이 버린다(3단계 결정, 검토 10절 4번). 다음 터치는 처음부터 판정한다.
 2. 진행 중인 자동 스크롤과 그리기 세션은 "손가락이 모두 떨어질 때까지 대기" 와 무관하게 계속된다. 새 시작만 막힌다.
 3. 그리기가 보이는 동안은 Two-Fix Double-Tap 만 판정한다. `.began` 때 다른 계열 상태를 새로 만들어, 그리기가 끝난 뒤 오래된 상태로 판정하지 않게 한다.
 4. One-Fix One-Slide 진입이 성립하고 사용 가능하면 모드로 들어가고, 모든 계열과 그리기 시작 후보를 버리고, 자동 스크롤이 있으면 `.ended` 를 낸다. 그 프레임의 다른 판정은 하지 않는다.
@@ -132,7 +131,7 @@ T 는 `tapDuration`. "정지" 는 착지(또는 기준) 위치에서 0.032 미�
 - `assessScroll` 은 이벤트를 돌려줄 수 없어 기한을 정산하지 않고 `latestTimestamp` 도 갱신하지 않는다(엔진 1 결정, 메인에 문구 정정 요청됨). 판정
   - 인식이 꺼져 있으면 `.pass`.
   - 자동 스크롤 중이면 실제 스크롤의 세로 값과 현재 자동 스크롤 값의 곱이 양수일 때만 `.pass`. 반대 방향, 세로 0, 데드존을 벗어나기 전은 `.suppress`.
-  - 아니면 마지막 프레임의 필터 후 손가락이 3개이고 Three-Swipe 네 방향 중 하나라도 사용 가능하면 `.suppress`.
+  - 아니면 연속 스크롤(`ScrollSample.isContinuous`)이고, 마지막 프레임의 필터 후 손가락이 정확히 3개이고, Three-Swipe 네 방향 중 하나라도 사용 가능하면 `.suppress`. 휠 스크롤은 통과한다(3단계 결정, 검토 10절 7번).
   - 그 밖에는 `.pass`.
 - 자동 스크롤의 `.changed` 는 프레임에서만 나온다. 손가락이 닿아 있는 동안 기기는 프레임을 계속 보내므로(플랫폼 노트 a4) 기한이 필요 없다.
 - `configure`
@@ -235,7 +234,7 @@ T 는 `tapDuration`. "정지" 는 착지(또는 기준) 위치에서 0.032 미�
 - Side Scroll 시작은 손가락 수가 2 로 오른 프레임에서만 보고, 떼는 중인 손가락이 있으면 시작하지 않는다. `reset()` 직후 첫 프레임이 떼는 중인 두 손가락이면 새 터치로 오인해 `.began`/`.ended` 를 내는 문제가 있어서다.
 - Side Scroll 은 손가락이 띠를 벗어나도 끝나지 않는다. 사양의 종료 조건은 손가락 수뿐이다.
 - 자동 스크롤 값은 `.changed` 한 번의 양이다. 사양처럼 경과 시간으로 나누지 않는다.
-- 세 손가락 스와이프 중 스크롤 억제: "스와이프 중" 을 "마지막 프레임에 필터 후 손가락이 3개이고 Three-Swipe 가 하나라도 사용 가능" 으로 해석했다. 세 손가락이 닿아 있을 때 나오는 스크롤은 시스템의 두 손가락 스크롤이 남은 것이라고 본다.
+- 세 손가락 스와이프 중 스크롤 억제: "스와이프 중" 을 "마지막 프레임에 필터 후 손가락이 정확히 3개이고 Three-Swipe 가 하나라도 사용 가능" 으로 해석했다. 세 손가락이 닿아 있을 때 나오는 스크롤은 시스템의 두 손가락 스크롤이 남은 것이라고 본다. 3단계에서 연속 스크롤에만 적용하도록 좁혔다. 세 손가락을 올린 채 외장 마우스 휠을 굴리는 경우를 막지 않기 위해서다.
 
 ### 9.3 엔진 2: 문자 그리기
 
@@ -294,11 +293,13 @@ T 는 `tapDuration`. "정지" 는 착지(또는 기준) 위치에서 0.032 미�
 
 ## 11. 3단계 통합과 다른 트랙에 알릴 점
 
+3단계 통합에서 아래 항목은 계약 문구(`architecture.md` 개정 3, GestureCore 문서 주석)에 반영했고, 시스템 계층이 그대로 지키는지 전체 경로 테스트(`Tests/Integration`)로 확인했다. 결과는 `docs/memory/integration-notes.md` 에 있다.
+
 - 연속 이벤트 짝: 자동 스크롤 `.began` 뒤 `.ended` 는 손가락 수 변화, 구성 끔, `reset`, 창 이동 모드 진입에서 정확히 한 번 온다. 그리기 `.began` 뒤 `.ended` 또는 `.cancelled` 는 손가락 수 변화, 클릭, 구성 변경(9.3절, 7절), `reset` 에서 정확히 한 번 온다.
 - 한 손가락 그리기는 `.began(.oneFinger, path: [])` 와 `.extended(시작점)` 이 같은 호출에서 온다. 시스템은 `.began` 에서 커서를 저장·숨긴다(계약 4절 5번).
 - `.ended(문자)` 다음에 `.discrete(.character(문자))` 가 오지 않을 수 있다(바인딩 없음). `.ended(nil)` 은 인식 실패다.
 - 자동 스크롤 `.changed` 값은 한 번 post 할 픽셀 양이고 프레임마다(0.01초 이상 간격) 온다. 양수가 콘텐츠 위쪽.
-- `assessScroll` 은 자동 스크롤 중의 반대·0 방향, 세 손가락이 닿아 있는 동안(Three-Swipe 바인딩이 있을 때)의 스크롤을 `.suppress` 한다. 두 손가락 그리기 중 시스템 두 손가락 스크롤은 억제하지 않는다(사양에 규칙 없음).
+- `assessScroll` 은 자동 스크롤 중의 반대·0 방향, 세 손가락이 닿아 있는 동안(Three-Swipe 바인딩이 있을 때)의 연속 스크롤을 `.suppress` 한다. 두 손가락 그리기 중 시스템 두 손가락 스크롤은 억제하지 않는다(사양에 규칙 없음).
 - 엔진 1 의 알림(바인딩 없는 이산 제스처는 나오지 않음, 장치 소유와 `reset()`, `ClickAssessment.events` 는 disposition 과 무관하게 처리)은 그대로다.
 - 검토 반영: 다른 장치가 입력을 쥔 동안 시작된 터치는 그 장치의 빈 프레임까지 무시한다. 브리지는 장치마다 마지막 빈 프레임을 빠뜨리지 않고 넘겨야 한다. One-Fix 탭 대기 중 클릭 억제는 왼쪽 버튼에만 적용된다.
 - 검토에서 시스템 트랙에 넘긴 판단(클릭 출처, 휠 스크롤, 엄지·세 손가락 오므리기 충돌 안내)은 `docs/memory/engine-review.md` 10절에 있다.
@@ -307,16 +308,16 @@ T 는 `tapDuration`. "정지" 는 착지(또는 기준) 위치에서 0.032 미�
 
 | 파일 | 내용 |
 | --- | --- |
-| `RecognizerContractTests` | 계약 2.7 필수 테스트 1~4번, 모드 짝 규칙, 기한 정산 순서, 앞 프레임과 같은 timestamp 가 이어지는 프레임 |
+| `RecognizerContractTests` | 계약 2.7 필수 테스트 1~4번, 모드 짝 규칙, 대기 중 손가락 0개면 대기 모드 버림, 기한 정산 순서, 앞 프레임과 같은 timestamp 가 이어지는 프레임 |
 | `OneFixGestureTests` | One-Fix Tap, 탭 대기 중 왼쪽 버튼만 억제, One-Fix One-Slide 불성립, Two-Slide |
 | `TwoFixGestureTests` | Two-Fix Double-Tap 과 One-Slide |
 | `MultiFingerTapAndClickTests` | Three/Four-Finger Tap, T/2 확인, Click 판정과 탭 억제 |
 | `FilteringAndFalsePositiveTests` | 포인팅, 두 손가락 스크롤·탭, 손바닥, 옆 엄지, 두 번째 장치 |
 | `SwipeAndPinchTests` | 세·네 손가락 스와이프 네 방향 성립, 짧은 이동·한 손가락 정지 불성립, 같은 방향 반복 막음·반대 방향 허용, 왼손 물리 방향, 사용 불가, 핀치 두 방향, 반대 종류만 반복, 작은·한쪽 핀치 불성립, `indexRingDistance` 비율, 같은 프레임 스와이프 우선 |
 | `SequentialTouchTests` | 두 방향, 왼손, 느린 착지·오래 머묾 불성립, 한 프레임 간격 착지는 네 손가락 탭, 순서 불일치는 즉시 네 손가락 탭, 동시 착지·이동·도중 떼기 취소, 미룬 네 손가락 탭과의 양방향 취소, 사용 불가 순차 터치는 지연 없음 |
-| `SideScrollTests` | 왼쪽·오른쪽, `.changed` 0.01초 간격과 짝, 데드존과 해제 뒤 유지, 사용 불가, 띠 밖 손가락, 구성 변경 중 유지와 끔, `reset`·셋째 손가락 종료, 창 이동 모드 진입 때 먼저 종료, 왼손 물리 가장자리, 스크롤 억제(방향, 세 손가락, 기한 미정산) |
+| `SideScrollTests` | 왼쪽·오른쪽, `.changed` 0.01초 간격과 짝, 데드존과 해제 뒤 유지, 사용 불가, 띠 밖 손가락, 구성 변경 중 유지와 끔, `reset`·셋째 손가락 종료, 창 이동 모드 진입 때 먼저 종료, 왼손 물리 가장자리, 스크롤 억제(방향, 세 손가락 연속 스크롤만, 기한 미정산) |
 | `CharacterDrawingTests` | 39개 이상적 획, 잡음·크기·속도·위치, 원호로 그린 둥근 글자 12개, 헷갈리기 쉬운 쌍 27개, 짧은 꺾임, 낙서 거부, 이벤트 순서와 경로 좌표, 힌트(프레임·`advance`), 셋째 손가락·클릭 취소, 검증 전 클릭 통과, 구성 변경 규칙, 다시 켬 뒤 대기, 바인딩 없는 문자, 왼손, 시작 조건(간격·높이·버튼·설정·손바닥), 검증 실패, 계약 테스트 5번, 한 손가락 시작 조건과 취소 |
-| `SystemGestureFalsePositiveTests` | 시스템 세·네 손가락 스와이프처럼 보이는 입력(동시·시차·한 프레임씩 착지)에서 스와이프 외 이벤트 없음, 네·다섯 손가락 핀치 무이벤트, 두 손가락 스크롤(가운데, 0.3 간격, 가장자리 근처, 시차)이 그리기·Side Scroll 이 아님 |
+| `SystemGestureFalsePositiveTests` | 시스템 세·네 손가락 스와이프처럼 보이는 입력(동시·시차·한 프레임씩 착지)에서 스와이프 외 이벤트 없음, 네·다섯 손가락 핀치 무이벤트, 엄지와 세 손가락 오므리기·펼치기는 세로 스와이프만(시스템 충돌 안내 근거), 두 손가락 스크롤(가운데, 0.3 간격, 가장자리 근처, 시차)이 그리기·Side Scroll 이 아님 |
 | `CharacterStrokeDrawing.swift` | 테스트 도구: 고정 시드 잡음 생성기(SplitMix64), 획 스타일, 표를 옮긴 이상적 획, 두 손가락·한 손가락 그리기 스크립트 |
 | `RealUseFalsePositiveTests` | 검토: 포인팅 중 스침, 비대칭 스크롤, 두 손가락 핀치, 세 손가락 드래그, 손바닥, 손가락 하나씩 올리고 내림, 타이핑 중 스침, 제스처 연속 수행, 옆 엄지 떨림(Two-Fix·One-Fix·전환 탭), 두 장치 |
 | `RecognizerInvariantTests` | 검토: 고정 시드 무작위 입력(제스처 조각 + 클릭·스크롤·구성 변경·`reset`·취소·`advance`)으로 짝 규칙, `nextDeadline` 이 마지막 시각보다 늦음, 직전 이하 `advance` 무변화, 이산 이벤트의 바인딩, 결정성 |

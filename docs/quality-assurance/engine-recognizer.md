@@ -16,7 +16,9 @@
 - [x] 검토: 무작위 불변식(짝 규칙, 기한, `advance` 무변화, 이산 이벤트 바인딩)과 결정성, 시드 24개 (`RecognizerInvariantTests`)
 - [x] 검토: 손가락 5개 프레임 1만 개 처리 시간. debug 평균 5.4~5.8µs, release 평균 0.50~0.52µs (`RecognizerPerformanceTests`, 125Hz 주기 8ms 대비 0.1% 미만)
 - [x] 검토 돌연변이 검사(스크래치 사본): 결함 수정 9곳, 정리한 왼손 방향 식 1곳, 불변식 확인용 4곳을 하나씩 되돌려 14개 모두 테스트 실패로 잡힘
-- [ ] 실기 트랙패드 수동 확인: 3단계 통합 뒤 진행. 손쉬운 사용 권한이 필요하다
+- [x] 3단계 통합: 메인 결정 2건(대기 중 손가락 0개면 창 이동 대기 모드 버림, 세 손가락 스크롤 억제는 연속 스크롤만)과 엄지·세 손가락 오므리기·펼치기 결과(세로 스와이프만) 테스트를 더했다. GestureEngineTests 165개, 경고 0(`--build-tests -Xswiftc -warnings-as-errors`). 실제 인식기를 넣은 앱 전체 경로 테스트는 `Tests/Integration`(`docs/memory/integration-notes.md`)
+- [x] 3단계 리뷰 수정: 쓰이지 않던 `InertGestureRecognizer` 와 그 테스트 1개를 지웠다. GestureEngineTests 164개
+- [ ] 실기 트랙패드 수동 확인: 통합은 끝났다. 손쉬운 사용 권한과 실제 트랙패드 사용이 필요하다
 
 ## 테스트 부채
 

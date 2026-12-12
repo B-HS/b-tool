@@ -6,15 +6,28 @@
 - 고정 서명(Apple Development 또는 Developer ID)으로 빌드해 `/Applications` 에 두고 실행한다. ad-hoc 서명은 빌드마다 권한을 다시 줘야 한다.
 - 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 FourGesture 를 켠다.
 - 로그 보기: `log stream --predicate 'subsystem == "com.bhs.fourgesture"' --level debug`, 앱 설정의 로그 수준은 디버그.
-- 3단계 통합(실제 인식기 연결) 뒤에 한다. 대역 인식기에서는 제스처 이벤트가 나오지 않는다.
+- 앱은 3단계 통합부터 실제 인식기(`TrackpadGestureRecognizer`)를 쓴다. 전체 경로는 합성 프레임으로 자동 테스트했으므로(`docs/memory/integration-notes.md`) 여기서는 실기에서만 드러나는 것을 본다.
+- 첫 항목은 프레임 자체다. 아래 "터치 입력" 절이 실패하면 나머지 제스처 항목은 의미가 없다.
+
+## 터치 입력
+
+- [ ] `docs/utils/probe-multitouch.swift` 를 20초 실행하며 손가락 1~3개를 올리고 위·오른쪽으로 민다. 기대: 프레임 수 > 0, x 오른쪽 증가, y 위쪽(사용자에게서 멀어짐) 증가, 0~1 범위, 상태 3→4→5 순서, 마지막에 접촉 없는 프레임 하나. 다르면 `MultitouchRecord.contact(at:)`·`phase(rawState:)` 를 고친다.
+- [ ] 앱 설정 일반 탭의 "지금 닿은 손가락" 이 실제 손가락 수와 같다.
+- [ ] 마지막 빈 프레임에 기대는 억제(3단계 리뷰): Three-Swipe 하나를 묶고 세 손가락 스와이프 뒤 손을 뗀다. 또는 Side Scroll 뒤 손을 뗀다. 그다음 다른 연속 스크롤 장치(외장 마우스의 부드러운 스크롤 등)로 스크롤한다. 기대: 억제되지 않음. 억제되면 빈 프레임이 빠진 것이므로, 파이프라인이 접촉 프레임 뒤 약 100ms 동안 프레임이 없을 때 빈 프레임을 대신 넣는 방어를 검토한다.
+- [ ] 터치 중 기기 목록 재생성(3단계 리뷰): 손가락을 올린 채 Magic Trackpad 연결·해제나 잠자기·깨우기를 한다. 기대: 크래시·교착 없음, 다음 터치 정상. `MTDeviceStop` 이 콜백 스레드를 기다리는 것은 유휴 상태에서만 확인했다.
 
 ## 이벤트 탭과 권한
 
 - [ ] 권한을 준 뒤 1초 안에 탭이 설치된다. 기대: `event tap installed` 로그, `status.isEventTapActive == true`.
-- [ ] 실행 중 손쉬운 사용 권한을 끄면 1초 안에 탭이 제거되고 키보드·마우스가 멈추지 않는다. 기대: `event tap removed` 로그, 입력 정상. 멈추면 플랫폼 노트 b3 의 위험이 실재하는 것이므로 즉시 보고한다(설정 UI 의 "권한을 끄기 전에 종료" 안내가 필요).
+- [ ] 실행 중 손쉬운 사용 권한을 끄면 1초 안에 탭이 제거되고 키보드·마우스가 멈추지 않는다. 기대: `accessibility permission revoked, removing event tap`(탭 자신의 감시) 또는 런타임 감시의 `event tap removed` 로그, 입력 정상. 멈추면 플랫폼 노트 b3 의 위험이 실재하는 것이므로 즉시 보고한다(설정 UI 의 "권한을 끄기 전에 종료" 안내가 필요).
+- [ ] 메뉴에서 FourGesture 끄기, 또는 일반 탭에서 트랙패드 제스처 끔(3단계 리뷰). 기대: 1초 안에 `event tap removed`, 일반 탭 "클릭·스크롤 처리: 꺼짐", 클릭·스크롤 정상. 다시 켜면 `event tap installed` 와 "켜짐". 검지·약지 간격 자동 설정 시트를 여는 동안에도 꺼졌다 닫으면 다시 켜진다.
+- [ ] 응답 없는 앱 위에서 창 액션을 해 MainActor 가 막힌 동안 권한을 끈다(3단계 리뷰). 기대: MainActor 정지와 무관하게 1초 안에 `accessibility permission revoked, removing event tap`.
+- [ ] 탭이 꺼졌다 켜진 뒤 버튼 상태(3단계 리뷰): `re-enabled after …` 로그가 난 직후 One-Fix Two-Slide-Down 이 Press 변형으로 나오지 않는다(일반 탭 "마지막으로 인식한 제스처"). 가운데 클릭 변환 중 탭이 다시 켜져도 대상 앱에서 가운데 버튼이 눌린 채 남지 않는다.
+- [ ] 입력 모니터링(3단계 리뷰): 프레임이 막혀 `framesNotReceived` 가 보이면 시스템 설정 > 개인정보 보호 및 보안 > 입력 모니터링 목록에 FourGesture 가 있는지 본다. FourGesture 는 `IOHIDRequestAccess`·`CGRequestListenEventAccess` 를 부르지 않으므로 목록에 없을 수 있다. 없으면 안내 문구를 "+ 로 추가" 로 바꾸거나 요청 버튼을 더한다.
 - [ ] 권한이 없을 때 Three-Finger Tap(기본 Middle Click)을 하면 실패 안내가 보인다. 기대: "손쉬운 사용 권한이 없어 제스처 동작을 실행하지 못했습니다."
 - [ ] 평소 클릭·드래그·오른쪽 클릭·스크롤이 지연 없이 동작한다. 기대: 체감 지연 없음, `re-enabled after timeout` 로그 없음.
 - [ ] 보안 입력(암호 입력란) 중에도 탭이 유지되거나 다시 켜진다. 기대: `re-enabled after user input` 로그 뒤 정상 동작.
+- [ ] `event tap re-enabled after user input` 의 원인(3단계 리뷰, 통합 실행에서 한 번 관찰): 로그 순서를 본다. 설치 때마다 `event tap installed` 바로 뒤에 한 번만 나오면 `installEventTap` 의 `tapEnable(false)` 가 만든 무해한 알림이다. 그 밖의 시점(보안 입력 등)에 나오면 따로 조사한다.
 
 ## 클릭 변환과 억제
 
@@ -24,6 +37,7 @@
 - [ ] Four-Finger Click 을 Mission Control 에 묶는다. 기대: 클릭은 먹히고 Mission Control 이 열림.
 - [ ] One-Fix 탭(검지 고정 + 중지 탭) 중 탭하여 클릭이 일어나지 않는다. 기대: 클릭 없이 Previous/Next Tab 만.
 - [ ] Move/Resize 모드 중 트랙패드를 클릭한다. 기대: 클릭은 먹히고 모드 종료.
+- [ ] 세 손가락을 트랙패드에 올린 채(Three-Swipe 하나를 바인딩) 외장 마우스 휠을 굴린다. 기대: 휠 스크롤은 통과. 트랙패드의 연속 스크롤만 억제된다.
 
 ## 합성 이벤트 표시
 
@@ -34,9 +48,12 @@
 
 - [ ] Next/Previous Tab(Ctrl+Tab, Ctrl+Shift+Tab)이 Safari·Chrome 에서 동작한다.
 - [ ] Close Tab 은 커서 아래 창을 앞으로 가져온 뒤 그 창의 탭을 닫는다. 기대: 다른 창이 앞에 있어도 커서 아래 창의 탭이 닫힘. 다른 앱의 창이면 그 앱이 활성화되며 키가 그 앱에 감(활성화 직후 키가 이전 앱으로 가면 보고).
+- [ ] 활성화 실패 시 키를 보내지 않는다(3단계 리뷰). One-Fix Two-Slide-Down 에 눈에 보이는 무해한 사용자 단축키를 묶는다(Quit 은 쓰지 않는다). Dock, 메뉴 막대 상태 항목, 바탕화면, 멈춘 앱 위에서 각각 실행한다. 기대: 최전면 앱이 키를 받지 않음, 로그 수준 자세히에서 `skipped without a window to activate under the cursor`. 위 요소들이 정말 AX 창을 내주지 않는지도 함께 본다. 최전면 앱의 창 안이지만 AX 창을 내주지 않는 요소 위에서는 키가 그 앱에 간다.
+- [ ] Press 제스처 뒤 버튼 상태(3단계 리뷰): One-Fix-Press Two-Slide-Down 과 One-Fix Two-Slide-Down 에 서로 다른 무해한 액션을 묶는다. Press 제스처 → 손 떼기 → 클릭 없이 일반 Two-Slide-Down 순서로 한다. 기대: 일반 액션. Press 액션이 나오면 합성 왼쪽 버튼 업 때문에 물리 up 이 탭에 오지 않은 것이다(엔진 눌림 상태가 남아 기본 바인딩에서 Close Tab 이 Quit 이 된다).
+- [ ] 사용자가 누른 수정 키(3단계 리뷰): Shift 나 Command 를 물리적으로 누른 채 Close Tab, Next Tab 제스처를 한다. 기대: 합성 단축키에 누른 수정 키가 섞이지 않음, 합성 수정 키 up 뒤에도 아직 누르고 있는 수정 키가 다음 클릭에 그대로 실림.
 - [ ] Quit 이 Finder 에서는 Finder 창만 모두 닫고 Finder 는 종료하지 않는다. 다른 앱은 Cmd+Q 로 종료된다.
 - [ ] Refresh: Safari 새로 고침, Mail 은 새 메일 받기(Shift+Cmd+N), Preview·Messages 는 아무 일도 없음.
-- [ ] Open Recently Closed Tab: Safari 는 Cmd+Z 로 닫은 탭 복구, Chrome 은 Shift+Cmd+T.
+- [ ] Open Recently Closed Tab: Safari 는 Cmd+Z 로 닫은 탭 복구, Chrome 은 Shift+Cmd+T. 커서는 뒤쪽 Safari 창 위에, 최전면은 텍스트 편집기일 때 편집기가 Shift+Cmd+T 를 받고 실행 취소가 일어나지 않는다(예외는 키를 받는 최전면 앱 기준, 3단계 리뷰).
 - [ ] Scroll to Top/Bottom: Safari 에서 Home/End. 설정을 Cmd+화살표로 바꾸면 Cmd+Up/Down. Word 는 Cmd+Home/End.
 - [ ] 자판 배열: Dvorak(또는 프랑스어 AZERTY)으로 바꾼 뒤 Close Tab 이 Cmd+W 로 동작한다(Dvorak 에서 ","자리 키가 눌린 것처럼 동작하면 실패).
 - [ ] 한글 입력 상태에서 Copy/Paste 문자 제스처가 Cmd+C/V 로 동작한다.
@@ -75,11 +92,13 @@
 - [ ] 전체 화면 창이나 위치를 못 바꾸는 창(Chrome 일부 상태)에서 진입하면 곧바로 취소되고 표시기가 남지 않는다.
 - [ ] 바탕화면(창 없음)에서 진입하면 곧바로 취소된다.
 - [ ] 커서를 다른 모니터로 옮겨도 표시기가 커서를 따라간다(AppKit 좌표 변환).
+- [ ] 진입 슬라이드 뒤 두 손가락을 동시에 뗀다. 기대: 모드에 들어가지 않고(표시기 없음), 다음 터치의 포인팅·탭이 평소처럼 동작한다.
 
 ## 자동 스크롤과 그리기 커서
 
 - [ ] Right-Side Scroll 을 Auto Scroll 에 묶고 오른쪽 가장자리에서 두 손가락을 위로 민다. 기대: 콘텐츠가 위쪽으로 스크롤, 멀리 밀수록 빨라짐, 손을 떼면 멈춤.
 - [ ] 자동 스크롤 중 반대 방향 관성 스크롤이 끼어들지 않는다.
+- [ ] 앱 하나에만 Left-Side Scroll 을 Auto Scroll 로 묶고, 다른 앱 위에서 한 손가락으로 커서를 그 앱 위로 옮긴 뒤 곧바로 왼쪽 가장자리에 두 손가락을 동시에 댄다. 기대: 자동 스크롤 시작. 외장 마우스로 옮긴 직후에는 첫 터치가 이전 앱 기준일 수 있다(`system-test-debt.md`).
 - [ ] 한 손가락 그리기를 켜고 그린다. 기대: 그리는 동안 커서가 숨겨짐(백그라운드 앱의 `CGDisplayHideCursor` 가 무시되면 커서가 보임 → 보고), 끝나면 시작 위치로 커서가 돌아옴, 커서가 계속 숨겨진 채 남지 않음.
 
 ## 스크립트와 열기
@@ -93,3 +112,18 @@
 ## Press 제스처
 
 - [ ] One-Fix-Press Two-Slide-Down(Quit): 트랙패드를 누른 채 두 손가락을 내리면 앱이 종료되고, 손을 뗀 뒤 다른 앱에서 버튼이 눌린 상태로 남지 않는다(드래그가 이어지지 않음).
+
+## 잠금과 중복 실행 (3단계 리뷰)
+
+- [ ] 화면 잠금 중 액션: Launch Finder 같은 눈에 보이는 액션을 묶고 화면을 잠근 채 트랙패드 제스처를 한다. 기대: 해제 뒤 아무 액션도 실행되지 않았고, 로그 수준 자세히에서 `skipped while the screen is locked`. 이 로그가 나오면 `CGSSessionScreenIsLocked` 가 잠금 중 참으로 읽힌 것이다. 잠금 중 프레임이 오는지(일반 탭 "마지막으로 인식한 제스처"), 잠금 때 `sessionDidResignActive` 가 오는지도 함께 본다.
+- [ ] 두 사본: `/Applications` 사본이 실행 중일 때 다른 경로의 사본(Debug 빌드)을 Finder 로 연다. 기대: 나중 사본은 곧 종료되고 먼저 사본의 설정 창이 열림, `pgrep -fl FourGesture` 로 프로세스 하나, 액션이 한 번만 실행됨.
+
+## 시스템 제스처 충돌 (3단계 리뷰)
+
+- [ ] 3손가락 드래그(손쉬운 사용 > 포인터 제어 > 트랙패드 옵션)를 켜고, 로그 수준 디버그로 텍스트 편집기에서 본다. 결과는 일반 탭 "마지막으로 인식한 제스처"와 로그로 확인한다. (a) One-Fix Two-Slide-Down 이 시스템 드래그의 마우스 다운 때문에 One-Fix-Press Two-Slide-Down(기본 Quit)으로 바뀌는지. (b) Three-Finger Click 을 Middle Click 에 묶은 상태의 3손가락 드래그가 가운데 버튼 드래그로 바뀌는지. (c) Two-Fix One-Slide 와 Three-Finger Pinch 중에 드래그가 시작되는지. 충돌 목록에는 이 제스처들이 이미 나온다. (a)가 맞으면 엔진에서 시스템 드래그의 다운을 거르는 방법(`engine-review.md` 10절 6번)을 정한다.
+- [ ] Mission Control 을 켜고 앱 Exposé 를 끈 상태에서 `TrackpadThreeFingerVertSwipeGesture` 가 0 이 아닌지 `defaults read`(읽기 전용)로 본다. 0 이 아니면 Three-Swipe-Down 이 실제로는 겹치지 않는데도 충돌로 보인다. 앱(Launchpad)·데스크탑 보기 제스처를 시스템 설정에서 끌 때 트랙패드 키(`TrackpadFourFingerPinchGesture`, `TrackpadFiveFingerPinchGesture`)가 바뀌는지, `com.apple.dock` 의 `showLaunchpadGestureEnabled`·`showDesktopGestureEnabled`·`showAppExposeGestureEnabled`·`showMissionControlGestureEnabled` 만 바뀌는지 대조한다. dock 키만 바뀐다면 끈 뒤에도 충돌 안내가 사라지지 않는다.
+
+## 배포 빌드 (3단계 리뷰)
+
+- [ ] ad-hoc 서명 릴리스 ZIP 을 다른 Mac(macOS 26)에서 처음 열 때 시스템 설정 > 개인정보 보호 및 보안의 "그래도 열기" 경로만 통하는지 본다(README 안내와 대조).
+- [ ] ad-hoc 새 빌드로 교체한 뒤 손쉬운 사용 목록의 기존 항목이 켜져 있어도 `AXIsProcessTrusted` 가 거짓인지(일반 탭 "허용 안 됨") 본다. 그렇다면 목록에서 지웠다가 다시 추가해야 한다(README 안내와 대조).

@@ -1,16 +1,16 @@
 # UI 설계 (2단계 UI 트랙)
 
-작성일 2026-12-12. 앱 모델, 메뉴 막대, 설정 화면, 오버레이, 문자열의 구조와 시스템 서비스 연결을 적는다. 계약은 `docs/memory/architecture.md`(이하 아키텍처)를, 시스템 쪽 내부는 `docs/memory/system-design.md` 를 따른다.
+작성일 2026-12-12. 앱 모델, 메뉴 막대, 설정 화면, 오버레이, 문자열의 구조와 시스템 서비스 연결을 적는다. 3단계 리뷰 수정(`docs/bug/review-2026-12-12.md`)의 시작 창, 중복 실행, 설정 창 수명, 문자열 변경을 반영했다. 계약은 `docs/memory/architecture.md`(이하 아키텍처)를, 시스템 쪽 내부는 `docs/memory/system-design.md` 를 따른다.
 
 ## 1. 구성 요소
 
 | 위치 | 타입 | 역할 |
 | --- | --- | --- |
 | `Sources/App/FourGestureApp.swift` | `FourGestureApp` | `@main`. `MenuBarExtra(isInserted:)` 하나만 둔다. 아이콘 표시는 `settings.preferences.showsMenuBarIcon` 과 양방향으로 묶인다 |
-| `Sources/App/AppDelegate.swift` | `AppDelegate` | 조립 지점. `JSONSettingsStore`, `GestureRuntime`(대역 인식기 `StubGestureRecognizer`), `AccessibilityPermissionMonitor`, `LaunchAtLoginController`, `GestureFeedbackOverlay` 를 만들고 `AppModel` 에 넘긴다. 시작 때 `launch(in:)`, 종료 때 `shutdown()`, 다시 실행(reopen) 때 설정 창 |
+| `Sources/App/AppDelegate.swift` | `AppDelegate` | 조립 지점. `JSONSettingsStore`, `GestureRuntime`(실제 인식기 `TrackpadGestureRecognizer`, 3단계 통합에서 대역 인식기를 바꿈), `AccessibilityPermissionMonitor`, `LaunchAtLoginController`, `GestureFeedbackOverlay` 를 만들고 `AppModel` 에 넘긴다. 시작 때 중복 실행 확인 → `launch(in:)` → 필요하면 설정 창(2.1), 종료 때 `shutdown()`, 다시 실행(reopen) 때 설정 창 |
 | `Sources/App/AppModel.swift` | `AppModel` | `@MainActor @Observable`. 설정 값의 단일 소유자. 서비스는 계약 프로토콜로만 든다 |
 | `Sources/App/AppLaunchContext.swift` | `AppLaunchContext` | XCTest 호스트 판별(`XCTestConfigurationFilePath`, `XCTestBundlePath`, `XCTestSessionIdentifier` 환경 변수) |
-| `Sources/App/SettingsWindowController.swift` | `SettingsWindowController` | `NSTabViewController`(`.toolbar`) + 탭마다 `NSHostingController`. 창 스타일 `.preference` |
+| `Sources/App/SettingsWindowController.swift` | `SettingsWindowController` | `NSTabViewController`(`.toolbar`) + 탭마다 `NSHostingController`. 창 스타일 `.preference`. `show()` 때 창을 만들고, 닫힐 때(`windowWillClose`) 고른 탭만 기억하고 창을 놓는다 |
 | `Sources/App/MenuBarMenu.swift` | `MenuBarMenu` | 메뉴 막대 메뉴(`.menu` 스타일) |
 | `Sources/App/Preview/*` | `PreviewAppServices`, `PreviewSettingsStore`, `PreviewGestureRuntime`, `PreviewAccessibilityPermission`, `PreviewLaunchAtLogin` | 미리보기·테스트·화면 캡처용 서비스 대역. 호출을 기록한다. `PreviewAppServices.sample` 은 앱 항목, 충돌, 권한 없음, 승인 대기 상태를 담은 견본 |
 | `Sources/Features/Settings/**` | 탭 뷰 5개와 `SettingsTab` | 일반, 제스처, 문자, 인식, 정보 |
@@ -30,10 +30,11 @@
 | 시점 | 처리 |
 | --- | --- |
 | `AppDelegate.init` | 서비스와 `AppModel` 생성. 조립만으로는 파일 읽기, 권한 조회, 기기 시작을 하지 않는다 |
-| `applicationDidFinishLaunching` | `model.launch(in: .current)`. XCTest 호스트면 아무것도 하지 않는다 |
+| `applicationDidFinishLaunching` | 일반 실행이면 먼저 같은 bundle id 의 다른 프로세스를 찾는다. 있으면 그 사본의 번들을 `NSWorkspace.openApplication(at:configuration:)` 로 다시 열고(실행 중인 앱은 활성화되고 reopen 으로 설정 창을 연다) 자신은 `launch` 없이 종료한다. 없으면 `model.launch(in: .current)` 뒤 `needsSettingsWindowAfterLaunch(isLaunchedAsLoginItem:)` 가 참이면 설정 창을 연다. XCTest 호스트면 아무것도 하지 않는다 |
 | `launch(in: .application)` | `settings.load()` → `permission.refresh()` → `launchAtLogin.refresh()` → `runtime.start(with:)` → 로그인 항목 상태 미러 시작. 두 번째 호출은 무시 |
+| 시작 직후 설정 창 | 손쉬운 사용 권한이 없으면 연다(로그인 항목 실행 포함. 권한 없이는 동작하지 않으므로). 메뉴 막대 아이콘을 숨겼으면 로그인 항목 실행이 아닐 때 연다. 로그인 항목 실행은 시작 Apple Event 의 `keyAEPropData` 가 `keyAELaunchedAsLogInItem` 인지로 판별한다(`SMAppService.mainApp` 실행에서 실리는지는 실기 확인 항목). 첫 탭이 일반 탭이고 권한 영역이 첫 화면에 보인다 |
 | 설정 변경 | `model.settings` 의 setter 가 값이 바뀌었을 때만 `save` 와 `runtime.apply` 를 부른다. `launch` 전에는 저장·적용하지 않는다(테스트 호스트에서 사용자 파일을 건드리지 않게) |
-| `applicationShouldHandleReopen` | 설정 창을 연다. 아이콘을 숨긴 사용자가 설정에 돌아오는 길이다 |
+| `applicationShouldHandleReopen` | 설정 창을 연다. 아이콘을 숨긴 사용자가 실행 중인 앱의 설정에 돌아오는 길이다(앱이 꺼져 있었으면 위의 시작 직후 규칙이 연다) |
 | `applicationWillTerminate` | `shutdown()` = `runtime.stop()` + `settings.flush()` |
 
 ### 2.2 설정 값
@@ -46,7 +47,8 @@
 ### 2.3 상태 표시
 
 - `GestureActivityStatus` 우선순위: 꺼짐 → MultitouchSupport 없음 → 트랙패드 없음 → 손쉬운 사용 권한 없음 → 프레임 미수신(`framesNotReceived`) → 트랙패드 제스처 꺼짐 → 켜짐. 메뉴 첫 줄과 메뉴 막대 아이콘(`hand.tap`, `hand.raised.slash`, 주의 필요 시 `exclamationmark.triangle`)에 쓴다.
-- 일반 탭의 트랙패드 상태는 `runtime.status`(가용성, 기기, 마지막 인식 제스처)와, 탭이 보이는 동안 `runtime.touchFrames()` 를 읽어 만든 `TouchActivity`(받은 프레임 여부, 기기별 `isInContact` 접촉 수의 합)다. 값이 바뀔 때만 상태를 갱신해 125 Hz 프레임마다 다시 그리지 않는다.
+- 일반 탭의 트랙패드 상태는 `runtime.status`(가용성, 기기, 마지막 인식 제스처)와, 일반 탭이 보이는 동안 `runtime.touchFrames()` 를 읽어 만든 `TouchActivity`(받은 프레임 여부, 기기별 `isInContact` 접촉 수의 합)다. 값이 바뀔 때만 상태를 갱신해 125 Hz 프레임마다 다시 그리지 않는다. 읽기(`.task`)는 탭을 바꾸면 취소되고, 창을 닫으면 컨트롤러가 창을 놓아 뷰가 사라지면서 취소된다. 창을 닫기만 하고 재사용하면 `.task` 가 취소되지 않는다(스크래치 실험으로 확인).
+- 시스템 제스처와 겹침 영역의 "겹치는 시스템 제스처를 끄거나…" 안내는 겹침이 있을 때만 보인다. "트랙패드 설정 열기" 는 늘 보인다.
 - 권한 영역에는 `runtime.status.isEventTapActive` 를 "클릭·스크롤 처리" 로 보이고, 플랫폼 노트 b3 에 따라 "권한을 끄기 전에 먼저 종료" 안내를 둔다.
 
 ## 3. 화면 구성
@@ -55,13 +57,13 @@
 
 | 탭 | 내용 |
 | --- | --- |
-| 일반 | FourGesture 사용, 트랙패드 제스처 사용 / 로그인 시 실행(상태 문구, 다시 확인, 승인 대기 시 시스템 설정), 메뉴 막대 아이콘(숨긴 뒤 다시 실행하면 설정 창이 열린다는 안내) / 손쉬운 사용 권한(상태, 권한 요청, 시스템 설정 열기, 다시 확인, 클릭·스크롤 처리, 끄기 전 종료 안내) / 트랙패드(상태, 기기와 크기, 터치 입력 수신, 지금 닿은 손가락, 마지막 인식 제스처) / 시스템 제스처와 겹침(목록, 트랙패드 설정 열기) / 진단(로그 수준) |
+| 일반 | FourGesture 사용, 트랙패드 제스처 사용 / 로그인 시 열기(상태 문구, 다시 확인, 승인 대기 시 시스템 설정), 메뉴 막대 아이콘(숨긴 뒤 다시 실행하면 설정 창이 열린다는 안내) / 손쉬운 사용 권한(상태, 권한 요청, 시스템 설정 열기, 다시 확인, 클릭·스크롤 처리, 끄기 전 종료 안내) / 트랙패드(상태, 기기와 크기, 터치 입력 수신, 지금 닿은 손가락, 마지막 인식 제스처) / 시스템 제스처와 겹침(목록, 트랙패드 설정 열기) / 진단(로그 수준) |
 | 제스처 | 왼쪽: "모든 앱" + 앱 항목 목록(아이콘, 삼상 체크박스, `+` 메뉴 = 실행 중인 앱 + 다른 앱…, `-` = 선택한 앱 지우기). 오른쪽: 앱 항목이면 "지정하지 않은 모든 제스처" 행, 이어서 계열별 32개 행(체크박스, Jitouch 영문 이름, 현지화한 설명, 액션 선택기). 아래: 맨 위·아래로 스크롤하는 키(Home/End, ⌘↑/⌘↓), 기본값 복원 |
 | 문자 | 위: 문자 제스처 사용, 획 보기, 두 손가락 그리기, 한 손가락 그리기. 가운데: 제스처 탭과 같은 편집기(글자 25개, 방향 14개. 방향은 화살표 기호로 설명). 아래: 최전면 앱 기준 안내, 기본값 복원 |
 | 인식 | 탭 시간(0.10~0.40초, 0.03 간격), 민감도(4~10, 6/9 간격), 쓰는 손, 검지·약지 간격(10~45%, 1% 간격, 초기화, 자동 설정…), 기본값 복원 |
 | 정보 | 아이콘, 이름, 버전(빌드), 한 줄 설명 |
 
-메뉴 막대 메뉴: 상태 문구(비활성 항목), FourGesture 끄기/켜기, 설정 열기…(⌘,), FourGesture 종료(⌘Q).
+메뉴 막대 메뉴: 상태 문구(비활성 항목), FourGesture 끄기/켜기, 설정…(⌘,), FourGesture 종료(⌘Q). 설정 항목 이름은 macOS 13 이후 표준(설정… / Settings… / 設定…)을 따른다.
 
 ## 4. 바인딩 편집 규칙
 
@@ -76,7 +78,7 @@
 - 액션을 고르면 그 행은 켜진다. 바인딩이 없는 행의 체크박스는 비활성이다(켤 대상이 없다).
 - "지정하지 않은 모든 제스처" 체크박스는 `UnassignedGesturesEntry` 를 만들거나 `isEnabled` 를 바꾼다. 끈 항목은 지우지 않고 꺼진 채 남긴다(삼상 계산에서 "일부" 로 보이게).
 - 삼상: 그 범위의 바인딩 `isEnabled` 와 (앱이면) unassigned 항목을 모은다. 모두 켜짐이면 전체, 하나라도 켜짐이면 일부, 그 외(빈 경우 포함)는 없음. 클릭하면 전체일 때 모두 끄고, 아니면 모두 켠다.
-- 앱 추가는 bundle id 가 같으면 무시한다. 앱을 지우거나 기본값을 복원해 선택한 앱이 사라지면 "모든 앱" 을 보인다.
+- 앱 추가는 bundle id 가 같으면 무시한다. 앱을 지우거나 기본값을 복원해 선택한 앱이 사라지면 "모든 앱" 을 보인다. 사이드바 선택도 화면에 보이는 범위(`BindingTableEditor.displayedScope`)에 묶여 있어 이때 "모든 앱" 행이 강조되고 "−" 가 꺼진다.
 
 ## 5. 액션 선택기
 
@@ -87,8 +89,9 @@
 - 문자 제스처는 `isOfferedForCharacterGestures` 인 것만 보인다.
 - 커서 위의 탭 선택은 범위가 Safari(`com.apple.Safari`) 앱 항목일 때만 보인다.
 - 지금 바인딩된 값은 목록에 없어도 항목으로 남긴다(선택이 비지 않게).
-- 사용자 액션: 키보드 단축키…(녹화 시트), 앱 실행…(앱 선택 패널), 파일 열기…(파일·폴더 선택 패널), 웹사이트 열기…(주소 시트. 앞뒤 공백을 지우고 `://` 가 없으면 `http://` 를 붙인다. 계약 `GestureAction.openURL` 설명을 따름). 모드 제스처에는 보이지 않는다.
-- 단축키 녹화: 로컬 키 이벤트 모니터. Esc 는 녹화를 멈춘다. 수정 키 기호 순서는 fn ⌃ ⌥ ⇧ ⌘. 화살표·F 키·Home/End 처럼 시스템이 항상 `.function` 플래그를 싣는 키는 fn 을 기록하지 않는다. 키 이름은 현재 ASCII 호환 자판에서 그 키가 수정 키 없이 내는 문자(`ASCIIKeyboardLayout`, `UCKeyTranslate`. 한글 입력 상태에서도 영문 글자)를 대문자로 저장하고, 실패하면 이벤트의 수정 키 없는 문자를 쓴다. Return·Tab·화살표·F 키 등은 저장 값과 무관하게 기호로 보인다. 스페이스는 현지화한 이름이다.
+- 선택기는 제스처 이름을 레이블로 받는다. 화면에서는 숨기고(`labelsHidden`) VoiceOver 가 "<제스처 이름>, 팝업 버튼, <액션>" 으로 읽게 한다.
+- 사용자 액션: 키보드 단축키…(기록 시트), 앱 실행…(앱 선택 패널), 파일 열기…(파일·폴더 선택 패널), 웹사이트 열기…(주소 시트. 앞뒤 공백을 지우고 `://` 가 없으면 `http://` 를 붙인다. 계약 `GestureAction.openURL` 설명을 따름). 모드 제스처에는 보이지 않는다.
+- 단축키 기록: 로컬 키 이벤트 모니터. Esc 는 기록을 멈춘다. 수정 키 기호 순서는 fn ⌃ ⌥ ⇧ ⌘. 화살표·F 키·Home/End 처럼 시스템이 항상 `.function` 플래그를 싣는 키는 fn 을 기록하지 않는다. 키 이름은 현재 ASCII 호환 자판에서 그 키가 수정 키 없이 내는 문자(`ASCIIKeyboardLayout`, `UCKeyTranslate`. 한글 입력 상태에서도 영문 글자)를 대문자로 저장하고, 실패하면 이벤트의 수정 키 없는 문자를 쓴다. Return·Tab·화살표·F 키 등은 저장 값과 무관하게 기호로 보인다. 스페이스는 현지화한 이름이다.
 - 앱 이름은 실행 중인 앱의 `localizedName` 이나 앱 번들의 표시 이름(`.app` 제거)이다.
 
 ## 6. 오버레이 (`GestureFeedbackOverlay`)
@@ -102,7 +105,9 @@
 
 - `Localizable.xcstrings`: 한국어 원문 키, en·ja 번역 236개. 제스처 이름(트랙패드 32개, 문자 39개)과 "Home / End", "⌘↑ / ⌘↓" 는 현지화하지 않는다(`Text(verbatim:)`). Launchpad 액션은 "앱 / Apps / アプリ" 다.
 - 프로젝트는 `SWIFT_EMIT_LOC_STRINGS = NO` 라 빌드가 카탈로그를 바꾸지 않는다. 키를 더하거나 고치면 스크래치 경로로 `SWIFT_EMIT_LOC_STRINGS=YES` 빌드를 해 `*.stringsdata` 의 `Localizable` 키를 모으고, 카탈로그 키 집합과 정확히 같은지 확인한다(이번 작업에서 236개 일치 확인).
-- `LocalizationCatalogTests` 는 모든 항목에 en·ja `translated` 값이 있고 형식 지정자 종류·개수가 키와 같은지 검사한다.
+- `LocalizationCatalogTests` 는 `Localizable.xcstrings` 와 `Core.xcstrings` 두 카탈로그의 모든 항목에 en·ja `translated` 값이 있고 형식 지정자 종류·개수가 키와 같은지 검사한다.
+- 3단계 리뷰에서 바꾼 문구: "다시 녹화"·"녹화를 멈춥니다" → "다시 기록"·"기록을 멈춥니다"(키 입력에는 "기록", en·ja 는 이미 Record·記録), "로그인 시 실행" → "로그인 시 열기"(macOS 시스템 설정 용어, en·ja 는 이미 Open at Login·ログイン時に開く), 메뉴 "설정 열기…" → "설정…"(Settings…, 設定…), Hide 의 ja "隠す" → "非表示", 터치 입력 "받는 중" → "받음"(Received, 受信済み. 첫 프레임 뒤 다시 바뀌지 않는 값이라), "이 macOS 에서 트랙패드 입력을 읽을 수 없음/없습니다." → "이 버전의 macOS 에서…"(en 제목 "…on This Version of macOS"). 키 수는 236개 그대로이고 `SWIFT_EMIT_LOC_STRINGS=YES` 빌드로 코드 키와 카탈로그 키가 Localizable 236개, Core 8개로 같음을 다시 확인했다.
+- 아직 정하지 않은 관례(사용자 결정 필요): 창/윈도우 용어 통일, 라틴 문자와 가나·한자 사이 띄어쓰기와 한국어 조사 띄어쓰기(두 카탈로그가 서로 다르고 macOS 관례와도 다르다). `docs/memory/integration-notes.md` 10절.
 - 앱 번들에는 ko.lproj 가 없지만 `CFBundleLocalizations` 에 ko 가 있어 한국어 사용자(언어 목록 ko, en)는 ko 로 해석되고 키(한국어 원문)를 본다. 빌드 산출물로 `Bundle.preferredLocalizations(from:forPreferences:)` 결과를 확인했다.
 
 ## 8. 화면 검증 방법
@@ -120,7 +125,7 @@ TEST_RUNNER_FOURGESTURE_UI_CAPTURE_DIRECTORY=<스크래치>/captures/ko \
 
 ## 9. 통합 단계에서 바꿀 지점
 
-1. `AppDelegate.init` 의 `StubGestureRecognizer(configuration:)` 를 `TrackpadGestureRecognizer(configuration:)` 로 바꾸고 `import GestureEngine` 을 더한다(`project.yml` 의 GestureEngine 링크와 함께).
+1. (3단계 통합에서 완료) `AppDelegate.init` 의 대역 인식기를 `TrackpadGestureRecognizer(configuration:)` 로 바꾸고 `import GestureEngine` 을 더했다(`project.yml` 의 GestureEngine 링크와 함께). 기록은 `docs/memory/integration-notes.md`.
 2. `MultitouchAvailability.framesNotReceived` 에서 입력 모니터링이 필요하다고 확인되면 일반 탭 트랙패드 영역에 설정 열기 버튼을 더한다(계약 추가 필요, 아키텍처 2.8).
 3. 실기에서 그리기 오버레이의 크기·색, 표시기 위치, 실패 알림 위치와 시간을 조정한다.
 4. 기본 바인딩·충돌 안내가 바뀌면 `PreviewAppServices.sample` 과 캡처를 다시 본다.

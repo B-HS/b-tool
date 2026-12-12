@@ -1,24 +1,23 @@
 # 시스템 계층 설계 (시스템 1·2)
 
-작성일 2026-12-12. 2단계 시스템 1 작업(멀티터치 브리지, 파이프라인, 런타임, 설정 저장, 권한, 로그인 항목, 수명)과 시스템 2 작업(이벤트 탭, 액션 실행, 창 조작, 자동 스크롤, 그리기 커서)의 결과다. 계약은 `docs/memory/architecture.md`(이하 아키텍처)를 따르고, 이 문서는 `Sources/Core` 안의 내부 구조를 적는다. 시스템 2 의 내용은 8~12절이다.
+작성일 2026-12-12. 2단계 시스템 1 작업(멀티터치 브리지, 파이프라인, 런타임, 설정 저장, 권한, 로그인 항목, 수명)과 시스템 2 작업(이벤트 탭, 액션 실행, 창 조작, 자동 스크롤, 그리기 커서)의 결과다. 3단계 통합에서 실제 인식기 연결, 커서 아래 앱 조회 경계, 터치 끝 조회, 엄지와 세 손가락 충돌 안내를 반영했다(`docs/memory/integration-notes.md`). 3단계 리뷰 수정(`docs/bug/review-2026-12-12.md`)에서 활성화 실패·화면 잠금 시 액션 생략, 이벤트 탭 설치 조건과 MainActor 밖 권한 감시, 탭 재활성화 때 버튼 상태 맞추기, 레코드 개수 상한, 3손가락 드래그 겹침을 반영했다. 계약은 `docs/memory/architecture.md`(이하 아키텍처)를 따르고, 이 문서는 `Sources/Core` 안의 내부 구조를 적는다. 시스템 2 의 내용은 8~12절이다.
 
 ## 1. 구성 요소
 
 | 파일 | 타입 | 역할 |
 | --- | --- | --- |
 | `Multitouch/MultitouchFramework.swift` | `MultitouchFramework`, `MultitouchFrameworkUnavailable` | `dlopen`/`dlsym` 브리지. 필수 심볼 8개(`MTDeviceCreateList`, `MTRegisterContactFrameCallbackWithRefcon`, `MTUnregisterContactFrameCallback`, `MTDeviceStart`, `MTDeviceStop`, `MTDeviceIsBuiltIn`, `MTDeviceGetDeviceID`, `MTDeviceGetSensorSurfaceDimensions`)를 한 번에 검사하고, 하나라도 없으면 빠진 이름 목록으로 실패를 돌려준다. 라이브러리 자체가 없으면 필수 심볼 전체를 빠진 것으로 보고한다. `MTDeviceGetService` 는 선택 심볼이다 |
-| `Multitouch/MultitouchRecord.swift` | `MultitouchRecord` | 96바이트 원시 레코드 → `TouchContact`, 레코드 배열 → `TouchFrame`. 오프셋은 플랫폼 노트 a4. 상태 값은 거르지 않고 모두 담는다 |
+| `Multitouch/MultitouchRecord.swift` | `MultitouchRecord` | 96바이트 원시 레코드 → `TouchContact`, 레코드 배열 → `TouchFrame`. 오프셋은 플랫폼 노트 a4. 상태 값은 거르지 않고 모두 담는다. 개수는 프레임워크 버퍼 크기인 32개(`maximumCount`)로 자른다 |
 | `Multitouch/MultitouchBridge.swift` | `MultitouchBridge` | MT 콜백의 refcon 대상. 기기 포인터 → `TrackpadDevice` 표, `touchFrames()` 관찰자 목록, 콜백에서 프레임을 만들어 관찰자와 파이프라인에 넘긴다 |
 | `Multitouch/MultitouchDeviceController.swift` | `MultitouchDeviceController`, `MultitouchDeviceInventory` | MainActor. 기기 열거, 트랙패드 분류, 콜백 등록, 시작, 중지 |
 | `Multitouch/MultitouchHotplugMonitor.swift` | `MultitouchHotplugMonitor` | IOKit `AppleMultitouchDevice` 연결·해제 알림을 전용 직렬 큐에서 받는다 |
 | `Multitouch/TouchPipeline.swift` | `TouchPipeline` | `Mutex` 안의 인식기, timestamp clamp, 설정 스냅샷, 앱 맥락, 순서 채널, `nextDeadline` 타이머, 스냅샷 기반 클릭 해석 |
-| `Multitouch/TouchPipelineOutput.swift` | `TouchPipelineOutput`, `ClickDecision` | 순서 채널 원소와 이벤트 탭에 돌려주는 클릭 결정 |
+| `Multitouch/TouchPipelineOutput.swift` | `TouchPipelineOutput`, `ClickDecision` | 순서 채널 원소(터치 시작·끝, 제스처 이벤트, 클릭 액션)와 이벤트 탭에 돌려주는 클릭 결정 |
 | `Multitouch/ApplicationContext.swift` | `ApplicationContext`, `CursorApplication` | 커서 아래 앱, 최전면 앱, Finder 빈 영역 여부. 맥락 규칙으로 뺄 제스처(`excludedGestures`)와 `GestureRecognizerConfiguration(settings:applicationContext:)` |
 | `Multitouch/FrameReceptionMonitor.swift` | `FrameReceptionMonitor` | `framesNotReceived` 판정용 전역 스크롤 관찰 |
-| `Multitouch/StubGestureRecognizer.swift` | `StubGestureRecognizer` | 2단계 대역 인식기. 이벤트를 내지 않고 모든 입력을 통과시킨다 |
 | `System/GestureRuntime.swift` | `GestureRuntime` | `GestureRuntimeControlling` 구현. 조립, 소비 루프, 수명, 권한 감시와 이벤트 탭 자리, 맥락 갱신 |
-| `System/SystemEffects.swift` | 내부 경계 프로토콜 5개, `SystemEffects`, `SystemEffects.live(pipeline:presenter:)` | 런타임과 부작용 구현 사이의 경계(4절)와 실제 구현 조립 |
-| `Events/EventTap.swift` | `EventTap` | 이벤트 탭 생성·제거, 전용 스레드와 run loop, 탭 콜백, 재활성화, 클릭 재작성, 스크롤 억제(8절) |
+| `System/SystemEffects.swift` | 내부 경계 프로토콜 6개, `SystemEffects`, `SystemEffects.live(pipeline:presenter:)` | 런타임과 부작용 구현 사이의 경계(4절)와 실제 구현 조립 |
+| `Events/EventTap.swift` | `EventTap` | 이벤트 탭 생성·제거, 전용 스레드와 run loop, 탭 콜백, 재활성화와 버튼 상태 맞추기, 클릭 재작성, 스크롤 억제, 설치 중 권한 감시(8절) |
 | `Events/ClickRouter.swift` | `ClickRouter`, `ClickRoute`, `ClickRewrite` | 버튼별 down·dragged·up 짝 맞추기 상태 머신(순수 값) |
 | `Events/SyntheticInputPosting.swift` | `SyntheticInputPosting`, `KeyCombination`, `MediaKey` | 합성 입력 경계 |
 | `Events/SyntheticInputPoster.swift` | `SyntheticInputPoster` | 키·미디어 키·클릭·버튼 업·스크롤·커서 이동 post, 합성 이벤트 표시와 판별 |
@@ -35,7 +34,7 @@
 | `Windows/WindowGeometry.swift` | `ScreenCoordinates`, `WindowPlacementGeometry`, `WindowPlacementMemory`, `WindowManipulationGeometry` | 좌표 변환, Maximize 계열 프레임과 원래 크기 기억, Move/Resize 계산(순수 값) |
 | `Windows/WindowManipulator.swift` | `WindowManipulator` | Move/Resize 세션, 커서 추적, 표시기 호출, 실패 시 취소 |
 | `System/SystemLifecycleObserver.swift` | `SystemLifecycleObserver`, `SystemLifecycleEvent` | `NSWorkspace`·`NSApplication` 알림 → 잠자기, 깨우기, 세션, 앱 활성화, 최전면 앱 변경 |
-| `System/CursorApplicationLocator.swift` | `CursorApplicationLocator` | 커서 아래 앱과 Finder 빈 영역 여부를 AX 로 조회 |
+| `System/CursorApplicationLocator.swift` | `CursorApplicationLocator` | 커서 아래 앱과 Finder 빈 영역 여부를 AX 로 조회(`CursorApplicationLocating` 구현) |
 | `System/SystemTrackpadPreferences.swift` | `SystemTrackpadPreferences` | 시스템 트랙패드 설정 읽기, 충돌 계산, 트랙패드 설정 화면 열기 |
 | `System/AccessibilityPermissionMonitor.swift` | `AccessibilityPermissionMonitor` | UI 표시용 손쉬운 사용 권한 상태 |
 | `System/LaunchAtLoginController.swift` | `LaunchAtLoginController`, `LaunchAtLoginState(status:)` | `SMAppService.mainApp` 로그인 항목 |
@@ -54,6 +53,7 @@
 | 파이프라인 타이머 큐(`com.bhs.fourgesture.recognizer-deadline`, userInteractive) | `DispatchSourceTimer` 가 울리면 `advance(to: systemUptime)` |
 | 커서 조회 큐(`com.bhs.fourgesture.cursor-application`, userInitiated) | AX 히트 테스트. 한 번에 하나만 돌고, 진행 중이면 새 요청을 건너뛴다(`Atomic<Bool>`) |
 | 핫플러그 큐(`com.bhs.fourgesture.multitouch-hotplug`) | IOKit 알림을 받아 `Task { @MainActor }` 로 재생성 예약만 넘긴다 |
+| 탭 권한 감시 큐(`com.bhs.fourgesture.event-tap-permission`, utility) | 탭이 설치된 동안만 1초마다 `AXIsProcessTrusted()`. `false` 면 그 자리에서 `removeEventTap()`(8절) |
 | MainActor | 순서 채널 소비 루프, 기기 시작·중지, 권한 감시, 수명 알림, 설정 저장, 맥락 갱신과 `configure` 요청, 액션 실행(키·마우스 post, AX 창 조작, Dock 알림, `NSWorkspace`), Move/Resize 커서 추적(16ms 간격 `Task`), 탭 설치·제거 |
 
 - 파이프라인 `Mutex<TouchPipelineState>` 가 보호하는 것: 인식기(`any GestureRecognizer`), 마지막으로 넘긴 timestamp, 설정 스냅샷, `ApplicationContext`, 기기별 접촉 수, 예약한 deadline, 순서 채널 continuation. 아키텍처 3절과 같다.
@@ -73,8 +73,8 @@
 ### 3.1 프레임과 맥락
 
 1. MT 콜백 → `TouchFrame`(거르지 않음, 좌표 변환 없음) → 관찰자(`touchFrames()`) → `TouchPipeline.process`.
-2. 파이프라인은 기기별 접촉 수(`isInContact`)를 기록하고, 모든 기기의 합이 0 에서 1 이상이 되는 프레임에서 `.touchBegan` 을 먼저 yield 한다. 기기 재생성(`reset`) 때 접촉 수 기록을 지운다.
-3. MainActor 가 `.touchBegan` 을 받으면 인식이 켜져 있을 때 `CursorApplicationLocator.locate()` 를 비동기로 부르고, 결과가 바뀌었으면 `updateApplicationContext` → 파이프라인이 구성을 새로 만들어 이전 구성과 다를 때만 `configure` 한다.
+2. 파이프라인은 기기별 접촉 수(`isInContact`)를 기록하고, 모든 기기의 합이 0 에서 1 이상이 되는 프레임에서 `.touchBegan` 을 인식기 결과보다 먼저, 1 이상에서 0 이 되는 프레임에서 `.touchEnded` 를 인식기 결과 뒤에 yield 한다. 기기 재생성(`reset`) 때 접촉 수 기록을 지운다.
+3. MainActor 가 `.touchBegan` 이나 `.touchEnded` 를 받으면 인식이 켜져 있을 때 `SystemEffects.cursorApplication.locate()`(실제는 `CursorApplicationLocator`)를 비동기로 부르고, 결과가 바뀌었으면 `updateApplicationContext` → 파이프라인이 구성을 새로 만들어 이전 구성과 다를 때만 `configure` 한다. 조회는 비동기라 터치의 첫 프레임은 직전 조회 결과로 판정된다. 터치 끝 조회는 3단계 통합에서 더했다. 포인팅으로 커서를 다른 앱 위로 옮긴 뒤 이어지는 터치가 첫 프레임부터 그 앱의 구성을 쓰게 하려는 것이다(Side Scroll 은 손가락 수가 2 로 오르는 첫 프레임에서 진입을 판정한다).
 4. 최전면 앱은 `NSWorkspace.didActivateApplicationNotification` 마다 같은 경로로 갱신한다.
 5. 맥락 규칙(`ApplicationContext.excludedGestures`): 커서 아래 앱이 Safari(`com.apple.Safari`)·Firefox(`org.mozilla.firefox`)면 Three-Swipe-Left/Right, 커서가 Finder 의 `AXScrollArea` 위면 One-Fix One-Slide 를 `availableGestures` 에서 뺀다.
 
@@ -87,6 +87,7 @@
 | 원소 | 처리 |
 | --- | --- |
 | `.touchBegan` | 프레임 수신 확인(`framesNotReceived` 해제), 커서 앱 갱신 |
+| `.touchEnded` | 커서 앱 갱신 |
 | `.gestureEvents([GestureEvent])` | 아래 표 |
 | `.clickAction(TrackpadGesture, GestureAction)` | 탭 스레드가 스냅샷으로 해석한 클릭 액션. `lastRecognizedGesture` 갱신, 세션이 활성일 때 `GestureActionPerforming.perform` |
 
@@ -97,13 +98,13 @@
 | `.autoScroll` | 같은 짝 방어. `beginAutoScroll`, `autoScroll(verticalPixels:)`, `endAutoScroll` |
 | `.characterDrawing` | 같은 짝 방어. 모든 이벤트를 `presenter.present` 로 넘긴다. 한 손가락 방식은 `.began` 에서 `saveCursorForDrawing` → `present(.began)` → `hideCursorForDrawing`, 종료(`.ended`/`.cancelled`)에서 `restoreCursorAfterDrawing` → `present`. 이어 오는 `.discrete(.character)` 는 최전면 앱 기준으로 실행된다 |
 
-세션이 비활성이면(빠른 사용자 전환) 액션을 실행하지 않는다. 연속 제스처의 종료 처리는 세션과 무관하게 한다.
+세션이 비활성이면(빠른 사용자 전환) 액션을 실행하지 않는다. 화면이 잠겨 있으면 `GestureActionPerformer` 가 실행 직전에 걸러 낸다(9절). 연속 제스처의 종료 처리는 세션과 무관하게 한다.
 
 ### 3.3 클릭 (이벤트 탭 → 파이프라인)
 
 `TouchPipeline.buttonDown(_:) -> ClickDecision` 이 아키텍처 2.4 의 규칙을 잠금 안에서 끝낸다.
 
-1. clamp → `recognizer.buttonDown` → `assessment.events` 를 채널에 yield.
+1. clamp → `recognizer.buttonDown` → `assessment.events` 를 `disposition` 과 무관하게 채널에 yield(아키텍처 2.4 규칙 1. 클릭 시각으로 정산된 미뤄 둔 Four-Finger Tap 이 `.pass` 와 함께 올 수 있다).
 2. `disposition == .suppress` → `.suppress`.
 3. `clickGesture` 가 없거나 인식이 꺼져 있으면 `.pass`.
 4. 스냅샷 설정과 마지막 맥락의 커서 앱으로 `resolvedAction`. `nil`·`.none`·`isAllowed` 위반이면 `.pass`.
@@ -117,13 +118,13 @@
 | 시점 | 처리 |
 | --- | --- |
 | `start(with:)` | 이미 실행 중이면 `apply` 만 한다. 아니면 `isRunning`, 설정 적용, 소비 루프(첫 시작 때 한 번 만들고 끝내지 않는다), 수명 알림, 시스템 트랙패드 설정 읽기와 충돌 계산, 최전면 앱, 핫플러그, 기기 시작, 권한 감시 |
-| `apply(_:)` | 설정 스냅샷과 구성 갱신. 인식이 켜짐에서 꺼짐(`isEnabled` 또는 `isTrackpadEnabled`)으로 바뀌면 `reset` 도 한다. 충돌 다시 계산 |
+| `apply(_:)` | 설정 스냅샷과 구성 갱신. 인식이 켜짐에서 꺼짐(`isEnabled` 또는 `isTrackpadEnabled`)으로 바뀌면 `reset` 도 한다. 충돌 다시 계산. 인식 켜짐 여부가 바뀌면 이벤트 탭 조건을 다시 판정(3.5) |
 | `stop()` | 권한 감시·재생성 예약·수명 알림 중지, 이벤트 탭 제거, 기기 중지와 `reset`, 상태 초기화. 소비 루프는 살려 두어 `reset` 이 낸 종료 이벤트를 처리한다 |
-| 잠자기(`willSleep`) | 기기 중지와 `reset` |
+| 잠자기(`willSleep`) | 기기 중지와 `reset`, 이벤트 탭 제거(트랙패드 0개) |
 | 깨우기(`didWake`, `screensDidWake`), 세션 활성 | 1초 뒤 기기 목록 재생성 |
-| 세션 비활성 | 액션 중지, 기기 중지와 `reset` |
+| 세션 비활성 | 액션 중지, 기기 중지와 `reset`, 이벤트 탭 제거 |
 | 앱 활성화 | 권한·이벤트 탭 확인, 시스템 트랙패드 설정 다시 읽기 |
-| 핫플러그 | 마지막 알림 1초 뒤 기기 목록 재생성(모두 해제 → `reset` → 새 목록 → 등록·시작) |
+| 핫플러그 | 마지막 알림 1초 뒤 기기 목록 재생성(모두 해제 → `reset` → 새 목록 → 등록·시작 → 이벤트 탭 조건 판정) |
 
 기기는 런타임이 실행 중이고 세션이 활성인 동안 인식 켜짐 여부와 무관하게 켜 둔다. 그래서 `touchFrames()` 가 인식을 끈 보정 중에도 프레임을 받는다. MT 는 접촉이 있을 때만 콜백하므로 대기 비용은 없다.
 
@@ -131,16 +132,18 @@
 
 ### 3.5 권한과 이벤트 탭 자리
 
-`start(with:)` 이후 1초 간격(앱 활성화 때도)으로 `AXIsProcessTrusted()` 를 읽는다. 권한이 있고 탭이 없으면 `EventTapControlling.installEventTap()`, 권한이 없고 탭이 있으면 즉시 `removeEventTap()`. 결과는 `isEventTapActive` 로 `status.isEventTapActive` 에 반영한다. 권한이 있는데 설치가 실패하면 다음 주기에 다시 시도한다. 탭 구현은 8절이다.
+`start(with:)` 이후 1초 간격(앱 활성화 때도)으로 탭 조건을 판정한다. 조건은 `AXIsProcessTrusted()` 가 참이고, 인식이 켜져 있고(`settings.isRecognitionActive`), 트랙패드가 1개 이상(`status.devices`)인 것이다. 조건이 맞고 탭이 없으면 `EventTapControlling.installEventTap()`, 조건이 깨졌고 탭이 있으면 즉시 `removeEventTap()`. 인식을 끈 동안이나 트랙패드·MultitouchSupport 가 없는 Mac 에서는 탭이 모든 클릭·스크롤을 가로챌 이유가 없고, 플랫폼 노트 b3 의 입력 정지 위험만 남기 때문이다. 1초 주기 말고도 인식 켜짐 여부가 바뀐 `apply`, 기기 시작 뒤, 잠자기·세션 비활성으로 기기를 멈춘 뒤에 바로 판정한다. 결과는 `isEventTapActive` 로 `status.isEventTapActive` 에 반영한다. 조건이 맞는데 설치가 실패하면 다음 주기에 다시 시도한다. 탭 구현은 8절이다.
 
-`AccessibilityPermissionMonitor` 는 UI 표시용이다. 생성 때는 아무것도 조회하지 않는다(조회만으로 손쉬운 사용 목록에 항목이 생기므로, 플랫폼 노트 b1). UI 가 `refresh()` 를 부르면 그때부터 앱 활성화마다 다시 읽고, 권한이 없으면 1초 간격으로 다시 읽는다. `requestAccess()` 만 시스템 대화상자를 띄운다.
+이 판정은 MainActor 에서 돈다. 같은 MainActor 의 AX 호출이 응답 없는 앱 때문에 몇 초 막히면 권한 철회 뒤 제거가 늦어지므로, 설치된 탭은 `EventTap` 자신이 utility 큐 타이머로도 권한을 감시해 바로 제거한다(8절).
+
+`AccessibilityPermissionMonitor` 는 UI 표시용이다. 생성 때는 아무것도 조회하지 않는다(조회만으로 손쉬운 사용 목록에 항목이 생기므로, 플랫폼 노트 b1). UI 가 `refresh()` 를 부르면 그때부터 앱 활성화 때와 1초 간격으로 계속 읽는다. 허용된 뒤에도 읽는 것은 실행 중 권한 철회를 메뉴 상태에 반영하기 위해서다(액세서리 앱은 메뉴 막대 메뉴를 열어도 활성화되지 않을 수 있다). `requestAccess()` 만 시스템 대화상자를 띄운다.
 
 ### 3.6 설정 저장과 로그 수준
 
 - 파일: `~/Library/Application Support/FourGesture/settings.json`(`URL.applicationSupportDirectory`). 테스트는 `init(fileURL:)` 로 임시 경로를 쓴다.
 - `load()`: 대기 중인 저장을 먼저 쓴 뒤 읽는다. 파일이 없으면 기본값. 읽기 오류나 디코드 오류(JSON 문법 오류, 최상위가 객체가 아님)면 원본을 `settings.json.unreadable-yyyyMMdd-HHmmss-SSS` 로 옮기고 기본값을 돌려준다. 옮기지 못하면 그 실행 동안 쓰기를 막아 읽지 못한 파일을 덮어쓰지 않는다.
 - `save(_:)`: 마지막 값만 남기고 250ms 뒤 한 번 쓴다. `flush()` 는 즉시 쓴다. JSON 은 `prettyPrinted`, `sortedKeys`, 원자적 쓰기.
-- 로그 수준: `load()`·`save()` 가 `preferences.logLevel` 을 `CoreLogFilter` 에 적용한다. quiet 는 오류만, standard 는 notice 이상, info 는 info 이상, debug 는 전부 기록한다. 기록은 OSLog(서브시스템 `com.bhs.fourgesture`, 범주 `multitouch`·`runtime`·`settings`)이고 메시지에 기기 ID·경로 같은 식별 정보를 넣지 않는다.
+- 로그 수준: `load()`·`save()` 가 `preferences.logLevel` 을 `CoreLogFilter` 에 적용한다. quiet 는 오류만, standard 는 notice 이상, info 는 info 이상, debug 는 전부 기록한다. 기록은 OSLog(서브시스템 `com.bhs.fourgesture`, 범주 `multitouch`·`runtime`·`settings`·`event-tap`·`actions`·`windows`)이고 메시지에 기기 ID·경로·창 제목 같은 식별 정보를 넣지 않는다. debug 로그는 지금 하나다: 커서 아래 앱이 바뀌면 `runtime` 범주에 bundle id 와 맥락 규칙으로 뺀 제스처(`excludedGestures`)를 남긴다. 실기에서 Safari·Finder 빈 영역의 맥락 규칙을 확인하는 데 쓴다.
 
 ### 3.7 시스템 제스처 충돌
 
@@ -150,17 +153,22 @@
 | 시스템 제스처 | 겹치는 FourGesture 제스처 |
 | --- | --- |
 | 3손가락 탭으로 찾아보기 | Three-Finger Tap |
-| 3손가락 드래그 | Three-Swipe 4방향 |
+| 3손가락 드래그 | One-Fix Two-Slide-Up/Down, One-Fix-Press Two-Slide-Up/Down, Two-Fix One-Slide 4방향, Three-Finger Click, Three-Finger Pinch-In/Out, Three-Swipe 4방향 |
 | 3손가락 좌우 스와이프 | Three-Swipe-Left/Right |
 | 3손가락 상하 스와이프 | Three-Swipe-Up/Down |
 | 4손가락 좌우 스와이프 | Four-Swipe-Left/Right |
 | 4손가락 상하 스와이프 | Four-Swipe-Up/Down |
+| 엄지와 세 손가락으로 오므리기(앱, `fourFingerPinch`) | Three-Swipe-Down, Four-Swipe-Down |
+| 엄지와 세 손가락으로 펼치기(데스크탑 보기, `fiveFingerPinch`) | Three-Swipe-Up, Four-Swipe-Up |
 | 오른쪽 가장자리 2손가락(알림 센터) | Right-Side Scroll |
-| 탭하여 클릭, 2손가락 보조 클릭, 4·5손가락 핀치, 2손가락 더블 탭 | 없음 |
+| 탭하여 클릭, 2손가락 보조 클릭, 2손가락 더블 탭 | 없음 |
+
+엄지와 세 손가락 오므리기·펼치기는 3단계에서 더했다(`engine-review.md` 10절 3번). case 이름은 설정 키를 따르지만 시스템 설정의 제스처는 엄지와 세 손가락이다. 엄지가 아래 엄지로 걸러지면(나머지보다 0.4 이상 아래) 세 손가락 스와이프로, 걸러지지 않으면 엄지까지 네 손가락의 세로 이동으로 보아 네 손가락 스와이프로 인식된다(합성 입력 16가지씩, `SystemGestureFalsePositiveTests.testThumbAndThreeFingerPinchEmitsOnlyVerticalSwipes`). 핀치·탭 계열은 나오지 않았다. 실기 비율은 미검증이다.
 
 탭하여 클릭은 One-Fix 탭의 클릭 억제(엔진 `buttonDown`)가 다루고, 2손가락 탭은 거의 동시에 닿아야 해서 고정 손가락이 먼저 있는 One-Fix 탭과 구분된다고 보고 경고하지 않는다. 사용자가 끄기 어려운 기본 설정이라 경고가 잡음이 되기 때문이다. 실기에서 겹침이 보이면 표에 더한다.
 
-- 기본 바인딩에서는 Three-Finger Tap(가운데 클릭)과 3손가락 찾아보기만 충돌한다(테스트로 고정).
+- 3손가락 드래그는 3단계 리뷰에서 넓혔다. 시스템 드래그의 마우스 다운은 탭에 물리 클릭처럼 오고 엔진이 구별하지 못하므로(`engine-review.md` 10절 6번), 세 손가락 다운은 Three-Finger Click 이 되고 눌림 상태가 One-Fix Two-Slide 를 Press 변형으로 바꾼다. Two-Fix One-Slide 와 Three-Finger Pinch 는 세 손가락이 움직이는 동안 시스템 드래그가 함께 시작될 수 있어서 넣었다(실기 미확인).
+- 기본 바인딩에서는 Three-Finger Tap(가운데 클릭)과 3손가락 찾아보기, 그리고 3손가락 드래그를 켠 경우 One-Fix Two-Slide-Down(Close Tab)·One-Fix-Press Two-Slide-Down(Quit)이 충돌한다(테스트로 고정).
 - `openTrackpadSettings()` 는 `x-apple.systempreferences:com.apple.Trackpad-Settings.extension` 을 연다(URL 동작 미검증).
 
 ### 3.8 `framesNotReceived` 판정
@@ -174,7 +182,7 @@
 
 ## 4. 내부 경계 프로토콜
 
-모두 `@MainActor`, `Sources/Core/System/SystemEffects.swift`. 런타임은 `SystemEffects` 묶음으로 받는다.
+모두 `@MainActor`, `Sources/Core/System/SystemEffects.swift`. 런타임은 `SystemEffects` 묶음으로 받는다. `CursorApplicationLocating` 은 3단계 통합에서 더했다. 런타임이 AX 조회기를 직접 만들면 `.touchBegan` 경로를 테스트에서 실제 AX 없이 재현할 수 없어서다.
 
 | 프로토콜 | 요구 사항 | 실제 구현 |
 | --- | --- | --- |
@@ -183,8 +191,9 @@
 | `WindowManipulationPerforming` | `beginWindowManipulation(_:cancel:)`, `changeWindowManipulationMode(to:)`, `endWindowManipulation()` | `WindowManipulator`(10절) |
 | `AutoScrollPerforming` | `beginAutoScroll(from:)`, `autoScroll(verticalPixels:)`, `endAutoScroll()` | `AutoScroller`(11절) |
 | `DrawingCursorControlling` | `saveCursorForDrawing()`, `hideCursorForDrawing()`, `restoreCursorAfterDrawing()` | `DrawingCursorController`(11절) |
+| `CursorApplicationLocating` | `locate() async -> CursorApplication?`(`nil` = 이번 결과 없음, 맥락 유지) | `CursorApplicationLocator`(3.1절) |
 
-연결: `GestureRuntime(presenter:makeRecognizer:)` 는 `SystemEffects.live(pipeline:presenter:)` 로 실제 구현을 조립한다. 조립만으로는 탭 생성, 이벤트 post, AX 호출, 심볼 조회를 하지 않는다(`dlsym` 은 첫 Dock 알림 때 한 번). 테스트는 내부 생성자 `init(presenter:makeRecognizer:makeEffects:)` 로 기록용 대역을 꽂는다(`Tests/Core/Support/RuntimeRecordingEffects.swift`).
+연결: `GestureRuntime(presenter:makeRecognizer:)` 는 `SystemEffects.live(pipeline:presenter:)` 로 실제 구현을 조립한다. 조립만으로는 탭 생성, 이벤트 post, AX 호출, 심볼 조회를 하지 않는다(`dlsym` 은 첫 Dock 알림 때 한 번). 테스트는 내부 생성자 `init(presenter:makeRecognizer:makeEffects:)` 로 기록용 대역을 꽂는다(`Tests/Core/Support/RuntimeRecordingEffects.swift`. 커서 앱 조회 결과, 조회 횟수, 창 조작 취소 클로저도 이 대역이 가진다). 전체 경로 테스트는 같은 생성자에 실제 `GestureActionPerformer` 와 `RecordingActionEffects` 를 넣는다(`Tests/Integration`).
 
 부작용 구현은 다시 세 경계 뒤에 둔다. 테스트는 기록용 대역(`Tests/Core/Support/RecordingActionEffects.swift`)으로 무엇을 보내려 했는지만 본다.
 
@@ -194,12 +203,12 @@
 | `WindowControlling`, `ManipulatedWindowAccessing` | `AccessibilityWindowController` | AX 창 조회·활성화·조작 |
 | `SystemCommandPerforming` | `SystemCommandPerformer` | Dock 알림, 앱·파일·URL 열기, 스크립트 실행 |
 
-권한 확인은 `isAccessibilityTrusted: @MainActor () -> Bool`(실제는 `AXIsProcessTrusted`)를 생성자로 받는다. 런타임이 이미 1초마다 같은 함수를 부르므로 조회가 새 부작용을 만들지 않는다.
+권한 확인은 `isAccessibilityTrusted: @MainActor () -> Bool`(실제는 `AXIsProcessTrusted`)를, 화면 잠금 확인은 `isScreenLocked: @MainActor () -> Bool`(실제는 `CGSessionCopyCurrentDictionary()` 의 `CGSSessionScreenIsLocked`, 키가 없으면 거짓)을 생성자로 받는다. 런타임이 이미 1초마다 같은 권한 함수를 부르므로 조회가 새 부작용을 만들지 않는다.
 
 ## 5. UI 가 알아야 할 것
 
 - `GestureRuntime` 은 생성만으로 아무것도 시작하지 않는다. `AppModel` 이 `start(with:)` 를 부른다. 앱 종료 때는 `stop()` 과 `JSONSettingsStore.flush()` 를 부른다.
-- 2단계 동안 앱 조립은 `GestureRuntime(presenter: overlay, makeRecognizer: { StubGestureRecognizer(configuration: $0) })` 다. 통합 단계에서 `TrackpadGestureRecognizer` 로 바꾼다.
+- 앱 조립은 `GestureRuntime(presenter: overlay) { TrackpadGestureRecognizer(configuration: $0) }` 다(3단계 통합. 2단계의 대역 인식기는 지웠다).
 - `AccessibilityPermissionMonitor.state` 는 `refresh()` 를 부르기 전까지 `.notGranted` 다. `AppModel` 이 시작할 때 `refresh()` 를 부른다.
 - `LaunchAtLoginController` 는 생성 때 실제 상태를 읽는다. `AppPreferences.launchAtLogin` 미러는 `AppModel` 이 `state.isOn` 으로 맞춘다(시스템 상태가 단일 출처).
 - `systemGestureConflicts` 는 `start(with:)`·`apply(_:)`·앱 활성화 때 갱신된다. `start` 전에는 빈 배열이다.
@@ -210,7 +219,7 @@
   - `hideWindowManipulation()`: 세션마다 정확히 한 번(정상 종료, 취소 모두). 시작에 실패한 세션은 show 도 hide 도 부르지 않는다.
   - 위치는 AppKit 전역 좌표다(주 화면 높이로 뒤집어 변환).
 - Select Tab Above Cursor 는 Safari 에서만 동작한다(사양 7.1 처럼 Safari 앱 항목에서만 보이는 편이 맞다).
-- 런타임을 `start(with:)` 하면 손쉬운 사용 권한이 있을 때 활성 이벤트 탭이 설치된다. XCTest 호스트로 앱이 뜰 때는 `start` 를 부르지 않는 편이 안전하다(테스트 호스트는 ad-hoc 서명이라 지금은 권한이 없다).
+- 런타임을 `start(with:)` 하면 손쉬운 사용 권한이 있고 인식이 켜져 있고 트랙패드가 있을 때 활성 이벤트 탭이 설치된다. XCTest 호스트로 앱이 뜰 때는 `start` 를 부르지 않는 편이 안전하다(테스트 호스트는 ad-hoc 서명이라 지금은 권한이 없다).
 
 ## 6. 실기 확인 결과
 
@@ -220,6 +229,7 @@
 | 끝 | 원본 프로브 20초, 확장 사본 20초, 시스템 1 코드(`MultitouchFramework`, `MultitouchDeviceController`, `MultitouchBridge`, `TouchPipeline`)를 그대로 묶은 스크래치 실행 파일 20초를 동시에 | 원본·확장 프로브 모두 등록·시작·중지 성공, 프레임 0개. 시스템 1 코드는 `DeviceUsagePairs` 로 내장 기기 1개를 트랙패드로 분류(트랙패드 아닌 MT 기기 0개), 표면 156 x 96 mm, 등록·시작·중지 성공, 프레임 0개 |
 
 - 이 Mac 의 내장 기기는 `AppleMultitouchDevice` 서비스 자체에 `DeviceUsagePairs`(`(1,2)`, `(1,1)`, `(13,5)`, `(0xFF00,12)`)가 있다(읽기 전용 IORegistry 조회로 확인). 분류는 서비스와 부모를 함께 찾는다.
+- 3단계 통합(같은 날): 원본 프로브 20초, 기기 1개 등록·시작·중지 성공, 프레임 0개. 통합된 Debug 앱 7초 실행에서 `multitouch devices=1 trackpads=1 running=1` 로그를 확인했다(`integration-notes.md` 5절).
 - 사용자가 트랙패드를 만지지 않아 프레임을 받지 못했다. 그래서 다음은 여전히 미검증이고, 변환은 플랫폼 노트 레이아웃과 Jitouch 사양의 좌표 의미(0~1, y 는 위쪽)를 그대로 따른다.
   - 좌표 방향과 범위: 변환식 없이 원시 정규화 값을 그대로 쓴다. 실기에서 y 가 사용자 쪽으로 커지면 `MultitouchRecord.contact(at:)` 에서 `1 - y` 로 바꾼다.
   - 상태 번호: 0~7 을 헤더 이름 순서로 대응했다.
@@ -232,7 +242,8 @@
 
 - 프레임 시계는 콜백 진입 `systemUptime`: 실기 확인 전에는 같은 시계를 보장하는 쪽이 안전하다. 탭 스레드·타이머와 같은 시계라 clamp 가 크게 개입하지 않는다.
 - 커서 앱 조회를 MainActor 가 아닌 전용 큐에서 한다: 멈춘 앱 위에서 AX 가 시간 제한까지 막혀도 소비 루프가 멈추지 않게 하려는 것이다. 결과 적용과 `configure` 요청은 MainActor 에서 한다.
-- 스냅샷 기반 클릭 해석은 아키텍처 6절 표에서 Events(시스템 2) 책임이지만, 해석과 채널 yield 가 파이프라인 잠금 안에서 일어나야 하므로(2.4, 3절) `TouchPipeline.buttonDown` 에 두었다. 이벤트 탭은 `ClickDecision` 만 적용한다.
+- 스냅샷 기반 클릭 해석은 해석과 채널 yield 가 파이프라인 잠금 안에서 일어나야 하므로(아키텍처 2.4, 3절) `TouchPipeline.buttonDown` 에 두었다. 이벤트 탭은 `ClickDecision` 만 적용한다. 아키텍처 6절 표도 3단계에서 이에 맞게 고쳤다.
+- 커서 아래 앱은 터치 시작과 끝에 조회한다(3.1절). 조회를 MT 스레드에서 동기로 하면 첫 프레임부터 맞는 맥락을 쓸 수 있지만, AX 는 다른 프로세스와의 IPC 라 MT 콜백을 막을 수 있어 쓰지 않는다.
 - 기기는 인식이 꺼져 있어도 켜 둔다: `touchFrames()` 계약을 단순하게 지키고, MT 가 접촉 중에만 콜백해 비용이 없다.
 - 충돌 경고에서 탭하여 클릭과 보조 클릭을 뺐다(3.7).
 - `AccessibilityPermissionMonitor` 는 생성 때 조회하지 않는다. 시스템 계층이 스스로 TCC 를 건드리는 경로를 만들지 않기 위해서다.
@@ -241,24 +252,26 @@
 
 - 위치와 종류: `.cgSessionEventTap`, `.headInsertEventTap`, `.defaultTap`(활성). 관심 이벤트는 left·right 의 down·dragged·up 과 `scrollWheel` 이다. `tapDisabledByTimeout`·`tapDisabledByUserInput` 은 마스크와 무관하게 온다.
 - 설치(`installEventTap`, MainActor): `Mutex<EventTapResources?>` 안에서 `CGEvent.tapCreate` → 곧바로 `tapEnable(false)` → run loop 소스 생성 → 저장. 그다음 설치 번호를 넘겨 전용 `Thread` 를 띄운다. 스레드는 잠금 안에서 설치 번호가 같을 때만 자기 run loop 에 소스를 붙이고 `tapEnable(true)` 한 뒤 `CFRunLoopRun`. 소스가 붙기 전에는 탭이 꺼져 있어 입력이 지연되지 않는다.
-- 제거(`removeEventTap`): 잠금 안에서 `tapEnable(false)` → `CFMachPortInvalidate` → 저장한 run loop 에 `CFRunLoopStop` → 비운다. 스레드가 아직 소스를 붙이기 전이면 설치 번호가 맞지 않아 그냥 끝난다. 권한을 잃으면 런타임이 다음 감시 주기(1초 이내)에 이것을 부른다(플랫폼 노트 b3).
+- 제거(`removeEventTap`): 잠금 안에서 `tapEnable(false)` → `CFMachPortInvalidate` → 저장한 run loop 에 `CFRunLoopStop` → 비운다. 스레드가 아직 소스를 붙이기 전이면 설치 번호가 맞지 않아 그냥 끝난다. 권한을 잃으면 런타임이 다음 감시 주기(1초 이내)에 이것을 부르고, MainActor 가 막혀 있어도 아래 권한 감시가 1초 안에 부른다(플랫폼 노트 b3).
+- 권한 감시: `EventTap` 은 전용 utility 큐의 `DispatchSourceTimer` 를 하나 가진다. 설치 때 1초 주기로 켜고 제거 때 멈춘다. 울릴 때 탭이 있고 `AXIsProcessTrusted()` 가 거짓이면 `removeEventTap()` 을 부른다. `EventTap` 은 `Sendable` 이고 자원은 `Mutex` 안에 있어 어느 스레드에서 불러도 된다.
+- 버튼 상태 맞추기: 탭이 꺼져 있던 동안(`tapDisabledBy*`)이나 제거되어 있던 동안 지나간 up 은 엔진에 닿지 않는다. 그래서 다시 켤 때와 설치할 때, 라우터에 down 이 기록된 버튼마다 `CGEventSource.buttonState(.hidSystemState, button:)` 를 읽는다. 떼어진 버튼은 `pipeline.buttonUp` 을 보내고 기록을 지운다. 아직 눌린 버튼은 기록을 남겨 뒤이은 dragged·up 이 down 과 같은 방식으로 바뀌게 한다(가운데 클릭 변환이 짝을 잃지 않게). 제거할 때는 기록을 지우지 않는다(다음 설치에서 같은 규칙으로 맞춘다). 버튼 상태 읽기는 생성자 인자로 바꿀 수 있어 테스트가 고정 값을 넣는다.
 - refcon 은 `EventTap` 자신(`passUnretained`)이다. 콜백은 탭 스레드의 run loop 에서만 불리고, 그 스레드의 클로저가 `self` 를 강하게 잡고 있으므로 run loop 가 끝날 때까지 살아 있다.
 - CF 타입(`CFMachPort`, `CFRunLoop`, `CFRunLoopSource`)은 Sendable 이 아니다. 그래서 잠금 밖으로 꺼내지 않고 생성·사용·무효화를 모두 `withLock` 안에서 한다. refcon 포인터도 잠금 클로저 안에서 만든다(밖에서 만들면 region 분석이 포트를 호출자 격리 영역에 묶는다. `-typecheck` 로는 드러나지 않고 SIL 단계에서 오류가 난다).
 - 콜백 처리 순서(`EventTap.handle`)
   1. 진입 시각 `systemUptime` 을 읽는다.
-  2. `tapDisabledBy*` 이면 짝 상태를 지우고 `tapEnable(true)` 로 다시 켠 뒤 통과.
+  2. `tapDisabledBy*` 이면 버튼 상태를 맞추고(떼어진 버튼만 엔진에 up, 기록 삭제) `tapEnable(true)` 로 다시 켠 뒤 통과.
   3. `eventSourceUserData == SyntheticInputPoster.eventUserData` 인 이벤트(자기 합성)는 파이프라인에 알리지 않고 통과.
   4. 스크롤: 가운데 클릭 변환 중이면 버린다(평가 안 함). 아니면 `ScrollSample`(세로·가로 = point delta, 0 이면 fixed-point delta, `isContinuous`)로 `assessScroll` → `.suppress` 면 버린다.
   5. 버튼: down 은 `buttonDown` → `ClickDecision` 을 `ClickRouter` 에 기록, up 은 `buttonUp` 을 알린 뒤 기록을 지운다. dragged 는 파이프라인에 보내지 않는다.
   6. 경로 적용: `.pass` 그대로, `.drop` 은 `nil`, `.rewrite` 는 같은 이벤트의 `type`, `mouseEventButtonNumber`(왼 0, 오 1, 가운데 2)를 바꾸고 Command 변환이면 `.maskCommand` 를 더한다(플랫폼 노트 d3).
-- `ClickRouter` 는 버튼별 결정을 down 에서 up 까지 기억하는 순수 값이다. 기록 없는 dragged·up 은 통과다. 탭이 꺼졌다 켜지거나 설치·제거될 때 기록을 지운다(사라진 up 때문에 억제가 남지 않게).
+- `ClickRouter` 는 버튼별 결정을 down 에서 up 까지 기억하는 순수 값이다. 기록 없는 dragged·up 은 통과다. 탭이 꺼졌다 켜지거나 설치될 때 이미 떼어진 버튼의 기록만 지운다(`forget`, 사라진 up 때문에 억제가 남지 않게).
 - 잠금 순서: 파이프라인 `Mutex` 와 라우터 `Mutex` 는 중첩하지 않는다(파이프라인 호출이 끝난 뒤 라우터를 잡는다).
 
 ## 9. 액션 실행 (시스템 2)
 
-`GestureActionPerformer.perform` = `ActionPlanner.steps` 로 단계 목록을 만들고 → 손쉬운 사용이 필요한 단계가 있는데 권한이 없으면 `presentActionFailure(권한 문구)` 후 아무것도 하지 않음 → 단계를 차례로 실행, 실패(`ActionFailure`)는 `presentActionFailure`.
+`GestureActionPerformer.perform` = `ActionPlanner.steps` 로 단계 목록을 만들고 → 단계가 없으면 끝 → 화면이 잠겨 있으면(`CGSessionCopyCurrentDictionary()` 의 `CGSSessionScreenIsLocked`) info 로그만 남기고 아무것도 하지 않음 → 손쉬운 사용이 필요한 단계가 있는데 권한이 없으면 `presentActionFailure(권한 문구)` 후 아무것도 하지 않음 → 단계를 차례로 실행, 실패(`ActionFailure`)는 `presentActionFailure`. 활성화 단계가 실패하면 나머지 단계를 실행하지 않는다(아래).
 
-대상 앱과 창: 트랙패드 제스처는 커서 아래 앱(`ApplicationContext.cursor`)과 커서 아래 창(`.underCursor`), 문자 제스처는 최전면 앱과 그 포커스 창(`.frontmost`)이다. 창 활성화(`activateWindowUnderCursor`: 창 `AXRaise` + 앱 `AXFrontmost = true`)는 트랙패드 제스처에만 붙는다.
+대상 앱과 창: 트랙패드 제스처는 커서 아래 앱(`ApplicationContext.cursor`)과 커서 아래 창(`.underCursor`), 문자 제스처는 최전면 앱과 그 포커스 창(`.frontmost`)이다. 창 활성화(`activateWindowUnderCursor`: 창 `AXRaise` + 앱 `AXFrontmost = true`)는 트랙패드 제스처에만 붙고 항상 첫 단계다. 결과는 `Bool` 이다. 커서 아래 요소의 창을 찾아 `AXFrontmost` 설정이 성공하면 참, 창이 없거나 설정이 실패해도 그 요소의 프로세스가 이미 최전면 앱이면 참(키가 같은 앱에 간다), 그 밖에는 거짓이다. 거짓이면 키·Full Screen 키 대체·Press 제스처의 버튼 업을 포함한 나머지 단계를 실행하지 않는다. Dock·메뉴 막대 상태 항목·바탕화면 위에서 Quit 이나 Close Tab 이 최전면 앱에 가지 않게 하려는 것이다. 활성화 없이 키를 보내는 액션(Previous/Next Tab, Open Recently Closed Tab, New·Copy 등)은 그대로 최전면 앱이 받는다.
 
 | 액션 | 단계 (트랙패드 제스처, 일반 앱) |
 | --- | --- |
@@ -266,7 +279,7 @@
 | New Tab, New, Open, Save, Copy, Paste | Cmd+T, N, O, S, C, V (활성화 없음) |
 | Open Link in New Tab | 커서 위치 Cmd+왼쪽 클릭 |
 | Close Tab, Hide, Refresh, Quit | 활성화 + Cmd+W, H, R, Q |
-| Open Recently Closed Tab | Shift+Cmd+T (활성화 없음) |
+| Open Recently Closed Tab | Shift+Cmd+T (활성화 없음. 키를 받는 최전면 앱이 Safari 면 Cmd+Z) |
 | Select Tab Above Cursor | Safari 에서만 AX 로 커서 x 에 걸린 탭 누르기 |
 | Full Screen | 활성화 + AX `AXFullScreen` 반전 → 안 되면 `AXFullScreenButton` 누르기 → 그래도 안 되면 Ctrl+Cmd+F |
 | Minimize / Zoom | 활성화 + `AXMinimized = true`(안 되면 최소화 버튼) / 줌 버튼 누르기 |
@@ -278,7 +291,7 @@
 | Launch Browser / Launch Finder | `http:` 기본 처리 앱(없으면 Safari) / Finder 실행 |
 | Move / Resize, Auto Scroll | 단계 없음(모드 허용 표시) |
 
-앱별 예외(사양 7.2): Safari 는 Open Recently Closed Tab 이 Cmd+Z. Mail 의 Refresh 는 Shift+Cmd+N, Preview·Messages(`com.apple.iChat`, `com.apple.MobileSMS`)는 Refresh 없음. Finder 의 Quit 은 AX 로 모든 Finder 창의 닫기 버튼을 누른다(Apple Events 없음). Full Screen 의 키 대체 경로는 Terminal 이 Opt+Cmd+F, Finder 는 없음. Microsoft Word(`com.microsoft.Word`)의 Scroll to Top/Bottom 은 설정과 무관하게 Cmd+Home / Cmd+End.
+앱별 예외(사양 7.2): Safari 는 Open Recently Closed Tab 이 Cmd+Z. 이 액션은 활성화가 없으므로 예외 판정도 커서 아래 앱이 아니라 키를 받는 최전면 앱으로 한다. Mail 의 Refresh 는 Shift+Cmd+N, Preview·Messages(`com.apple.iChat`, `com.apple.MobileSMS`)는 Refresh 없음. Finder 의 Quit 은 AX 로 모든 Finder 창의 닫기 버튼을 누른다(Apple Events 없음). Full Screen 의 키 대체 경로는 Terminal 이 Opt+Cmd+F, Finder 는 없음. Microsoft Word(`com.microsoft.Word`)의 Scroll to Top/Bottom 은 설정과 무관하게 Cmd+Home / Cmd+End.
 
 사용자 액션: 키보드 단축키는 활성화(트랙패드만) + 기록된 가상 키 코드 그대로. 앱 실행은 bundle id 로 찾고 없으면 `앱을 찾을 수 없습니다`. 파일은 없으면 `파일을 찾을 수 없습니다`, `.scpt`·`.scptd`(대소문자 무시)는 `/usr/bin/osascript <경로>` 를 셸 없이 실행하고 종료 코드가 0 이 아니면 stderr 를 붙여 안내한다(아키텍처 2.5, Apple Events entitlement 없음). URL 은 스킴이 있어야 연다.
 
@@ -326,6 +339,7 @@ Move / Resize(사양 5.1, `WindowManipulator`)
 - 다음·이전 곡은 Apple 키보드의 F9·F7 이 보내는 `NX_KEYTYPE_FAST`·`NX_KEYTYPE_REWIND` 를 쓴다(`NEXT`·`PREVIOUS` 가 아님). 실기 확인 전 결정이다.
 - Messages 는 현재 bundle id 인 `com.apple.MobileSMS` 를 사양의 iChat 과 함께 Refresh 예외에 넣었다.
 - 창 활성화는 `NSRunningApplication.activate` 대신 AX(`AXRaise`, `AXFrontmost`)를 쓴다. macOS 14 이후 협력적 활성화 때문에 백그라운드 앱의 `activate` 요청은 무시될 수 있다.
+- 활성화에 실패하면 액션 전체를 건너뛴다(3단계 리뷰). 보내지 않는 쪽의 손실(제스처가 아무 일도 하지 않음)이 잘못된 앱에 Cmd+Q·Cmd+W 를 보내는 손실보다 작다. 실패는 info 로그로만 남기고 안내는 띄우지 않는다.
 - 스크립트는 `Process` 를 전역 큐에서 실행하고 stderr 를 끝까지 읽은 뒤 기다린다(파이프 버퍼가 차서 멈추지 않게). MainActor 는 기다리지 않는다.
 - `GestureActionPerforming.perform` 에 `options: ActionOptions` 를 더했다. Scroll to Top/Bottom 이 설정을 알아야 하고, 런타임이 설정을 이미 가지고 있다. 이 프로토콜은 `Sources/Core/System` 내부 경계라 동결 계약이 아니다.
 - 시스템 1 의 대역 `StubSystemEffects` 와 `SystemEffects.stubbed()` 는 쓰이지 않게 되어 지웠다.
