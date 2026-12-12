@@ -1,0 +1,81 @@
+[
+  {
+    "deviceID": 1,
+    "timestamp": 0,
+    "sequenceNumber": 0,
+    "surface": {"widthMillimeters": 156, "heightMillimeters": 96},
+    "contacts": [
+      {
+        "id": 1,
+        "phase": "makeTouch",
+        "position": {"x": 0.3, "y": 0.5},
+        "velocity": {"dx": 0, "dy": 0},
+        "size": 1,
+        "angle": 0,
+        "majorAxis": 0,
+        "minorAxis": 0
+      }
+    ]
+  },
+  {
+    "deviceID": 1,
+    "timestamp": 0.008,
+    "sequenceNumber": 1,
+    "surface": {"widthMillimeters": 156, "heightMillimeters": 96},
+    "contacts": [
+      {
+        "id": 1,
+        "phase": "touching",
+        "position": {"x": 0.3, "y": 0.5},
+        "velocity": {"dx": 0, "dy": 0},
+        "size": 1,
+        "angle": 0,
+        "majorAxis": 0,
+        "minorAxis": 0
+      }
+    ]
+  },
+  {
+    "deviceID": 1,
+    "timestamp": 0.016,
+    "sequenceNumber": 2,
+    "surface": {"widthMillimeters": 156, "heightMillimeters": 96},
+    "contacts": [
+      {
+        "id": 1,
+        "phase": "touching",
+        "position": {"x": 0.3, "y": 0.5},
+        "velocity": {"dx": 0, "dy": 0},
+        "size": 1,
+        "angle": 0,
+        "majorAxis": 0,
+        "minorAxis": 0
+      }
+    ]
+  },
+  {
+    "deviceID": 1,
+    "timestamp": 0.024,
+    "sequenceNumber": 3,
+    "surface": {"widthMillimeters": 156, "heightMillimeters": 96},
+    "contacts": [
+      {
+        "id": 1,
+        "phase": "breakTouch",
+        "position": {"x": 0.3, "y": 0.5},
+        "velocity": {"dx": 0, "dy": 0},
+        "size": 1,
+        "angle": 0,
+        "majorAxis": 0,
+        "minorAxis": 0
+      }
+    ]
+  },
+  {
+    "deviceID": 1,
+    "timestamp": 0.032,
+    "sequenceNumber": 4,
+    "surface": {"widthMillimeters": 156, "heightMillimeters": 96},
+    "contacts": []
+  }
+]

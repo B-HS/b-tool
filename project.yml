@@ -1,0 +1,70 @@
+name: FourGesture
+options:
+  bundleIdPrefix: com.bhs
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+  xcodeVersion: "27.2"
+packages:
+  GestureKit:
+    path: Packages/GestureKit
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    DEAD_CODE_STRIPPING: YES
+targets:
+  FourGesture:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+    dependencies:
+      - package: GestureKit
+        product: GestureCore
+    settings:
+      base:
+        PRODUCT_NAME: FourGesture
+        PRODUCT_BUNDLE_IDENTIFIER: com.bhs.fourgesture
+        INFOPLIST_FILE: Sources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/../Frameworks"
+  FourGestureTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: FourGesture
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bhs.fourgesture.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/FourGesture.app/Contents/MacOS/FourGesture"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  FourGesture:
+    build:
+      targets:
+        FourGesture: all
+        FourGestureTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - FourGestureTests
+    archive:
+      config: Release
