@@ -32,19 +32,24 @@
 
 Download the release ZIP and move `FourGesture.app` to `/Applications`.
 
-If the app is ad-hoc signed, right-click it and choose Open on first launch.
+If the app is ad-hoc signed, macOS blocks the first launch. Open System Settings > Privacy & Security and click Open Anyway for FourGesture.
 
 ## Permissions
 
-Allow FourGesture in System Settings > Privacy & Security > Accessibility. It is needed to observe clicks, post keyboard and mouse events, and move windows. The app shows the permission state and guides you to the right pane.
+Allow FourGesture in System Settings > Privacy & Security > Accessibility. It is needed to observe clicks, post keyboard and mouse events, and move windows. Without the permission, FourGesture opens its settings window at launch with a button that requests it.
+
+Quit FourGesture before turning the permission off. Ad-hoc signed builds get a new code signature with every update, so macOS may stop trusting the old Accessibility entry. If Settings shows the permission as not allowed after an update, remove FourGesture from the Accessibility list and add it again.
+
+If the General tab never shows touch input while you use the trackpad, check System Settings > Privacy & Security > Input Monitoring.
 
 ## Usage
 
-1. Click the FourGesture icon in the menu bar.
-2. Turn gestures on or off from the menu.
-3. Open Settings to assign actions to gestures, globally or per app.
-4. Turn on character gestures and launch at login in Settings.
-5. If a macOS trackpad gesture overlaps one of yours, turn it off in System Settings > Trackpad.
+1. Click the FourGesture icon in the menu bar and choose Turn FourGesture On or Off, or Settings…
+2. Settings > General: permission, trackpad status (fingers touching now), Open at Login, overlapping system gestures.
+3. Settings > Gestures: assign an action to each gesture, for all apps or one app. Default bindings include One-Fix Left-Tap / Right-Tap for Previous / Next Tab and Three-Finger Tap for Middle Click.
+4. Settings > Characters: character gestures are off until you turn on Enable Character Gestures.
+5. Settings > Recognition: sensitivity, tap time, and Index–Ring Distance.
+6. If a macOS trackpad gesture overlaps one of yours, turn it off in System Settings > Trackpad.
 
 ## Build
 
@@ -69,6 +74,7 @@ Signing and notarization keys are documented in [docs/RELEASE.md](docs/RELEASE.m
 
 ## Limitations
 
+- Gestures have been tested only with synthetic touch frames. Coordinate direction, touch states, and timing and distance thresholds are not yet verified or tuned on a real trackpad.
 - Touch input comes from the private MultitouchSupport framework. It may change between macOS releases, and the app cannot be distributed on the App Store.
 - macOS system gestures cannot be suppressed. Turn off the ones that overlap.
 - AppleScript files that control other apps are not supported.
