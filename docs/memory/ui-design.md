@@ -1,0 +1,136 @@
+# UI 설계 (2단계 UI 트랙)
+
+작성일 2026-12-12. 앱 모델, 메뉴 막대, 설정 화면, 오버레이, 문자열의 구조와 시스템 서비스 연결을 적는다. 계약은 `docs/memory/architecture.md`(이하 아키텍처)를, 시스템 쪽 내부는 `docs/memory/system-design.md` 를 따른다.
+
+## 1. 구성 요소
+
+| 위치 | 타입 | 역할 |
+| --- | --- | --- |
+| `Sources/App/FourGestureApp.swift` | `FourGestureApp` | `@main`. `MenuBarExtra(isInserted:)` 하나만 둔다. 아이콘 표시는 `settings.preferences.showsMenuBarIcon` 과 양방향으로 묶인다 |
+| `Sources/App/AppDelegate.swift` | `AppDelegate` | 조립 지점. `JSONSettingsStore`, `GestureRuntime`(대역 인식기 `StubGestureRecognizer`), `AccessibilityPermissionMonitor`, `LaunchAtLoginController`, `GestureFeedbackOverlay` 를 만들고 `AppModel` 에 넘긴다. 시작 때 `launch(in:)`, 종료 때 `shutdown()`, 다시 실행(reopen) 때 설정 창 |
+| `Sources/App/AppModel.swift` | `AppModel` | `@MainActor @Observable`. 설정 값의 단일 소유자. 서비스는 계약 프로토콜로만 든다 |
+| `Sources/App/AppLaunchContext.swift` | `AppLaunchContext` | XCTest 호스트 판별(`XCTestConfigurationFilePath`, `XCTestBundlePath`, `XCTestSessionIdentifier` 환경 변수) |
+| `Sources/App/SettingsWindowController.swift` | `SettingsWindowController` | `NSTabViewController`(`.toolbar`) + 탭마다 `NSHostingController`. 창 스타일 `.preference` |
+| `Sources/App/MenuBarMenu.swift` | `MenuBarMenu` | 메뉴 막대 메뉴(`.menu` 스타일) |
+| `Sources/App/Preview/*` | `PreviewAppServices`, `PreviewSettingsStore`, `PreviewGestureRuntime`, `PreviewAccessibilityPermission`, `PreviewLaunchAtLogin` | 미리보기·테스트·화면 캡처용 서비스 대역. 호출을 기록한다. `PreviewAppServices.sample` 은 앱 항목, 충돌, 권한 없음, 승인 대기 상태를 담은 견본 |
+| `Sources/Features/Settings/**` | 탭 뷰 5개와 `SettingsTab` | 일반, 제스처, 문자, 인식, 정보 |
+| `Sources/Features/Bindings/**` | `BindingTableEditor`, `ApplicationScopeList`, `BindingList`, `TriStateCheckbox`, `GestureBindingTable` 편집 확장 | 바인딩 표 편집 화면(트랙패드·문자 공용, `BindingEditorGesture` 제네릭) |
+| `Sources/Features/Actions/**` | `ActionPicker`, `ActionPickerOptions`, `ShortcutRecorderSheet`, `WebsiteEntrySheet`, 이름·단축키 표시 확장 | 액션 선택기와 사용자 액션 입력 |
+| `Sources/Features/Catalog/**` | `BindingEditorGesture`, 제스처 이름·설명 확장 | 제스처 표시 정보 |
+| `Sources/Features/Status/**` | `GestureActivityStatus`, `TouchActivity`, 상태 문구 확장 | 메뉴와 일반 탭의 상태 표시 |
+| `Sources/Features/Feedback/**` | `GestureFeedbackOverlay`, 오버레이 뷰 3개, `ActionFailureNoticeThrottle` | `GestureFeedbackPresenting` 구현 |
+| `Sources/Resources/Localizable.xcstrings` | | UI 문자열(한국어 원문, en, ja) |
+
+의존 방향: 뷰는 `AppModel` 과 계약 프로토콜(`model.runtime`, `model.permission`, `model.launchAtLogin`)만 쓴다. `Sources/Core` 의 구체 타입을 만드는 곳은 `AppDelegate` 하나다. vslight 와 같이 `Sources/Features` 의 뷰가 `Sources/App` 의 `AppModel` 을 환경 값으로 받는다(같은 모듈이고 과제 요구가 "뷰는 AppModel 만 안다" 이므로).
+
+## 2. 모델과 서비스 연결
+
+### 2.1 수명
+
+| 시점 | 처리 |
+| --- | --- |
+| `AppDelegate.init` | 서비스와 `AppModel` 생성. 조립만으로는 파일 읽기, 권한 조회, 기기 시작을 하지 않는다 |
+| `applicationDidFinishLaunching` | `model.launch(in: .current)`. XCTest 호스트면 아무것도 하지 않는다 |
+| `launch(in: .application)` | `settings.load()` → `permission.refresh()` → `launchAtLogin.refresh()` → `runtime.start(with:)` → 로그인 항목 상태 미러 시작. 두 번째 호출은 무시 |
+| 설정 변경 | `model.settings` 의 setter 가 값이 바뀌었을 때만 `save` 와 `runtime.apply` 를 부른다. `launch` 전에는 저장·적용하지 않는다(테스트 호스트에서 사용자 파일을 건드리지 않게) |
+| `applicationShouldHandleReopen` | 설정 창을 연다. 아이콘을 숨긴 사용자가 설정에 돌아오는 길이다 |
+| `applicationWillTerminate` | `shutdown()` = `runtime.stop()` + `settings.flush()` |
+
+### 2.2 설정 값
+
+- `AppModel.settings` 는 계산 속성이고 실제 값은 추적되는 `storedSettings` 에 있다. 뷰는 `@Bindable` 로 `$model.settings.recognition.tapDuration` 처럼 바로 묶는다. 매 쓰기가 저장과 적용으로 이어지고, 저장은 저장소가 250ms 단위로 합친다.
+- 탭별 기본값 복원은 `GestureSettings` 확장(`restoreTrackpadGestureDefaults`, `restoreCharacterGestureDefaults`, `restoreRecognitionDefaults`)으로 한 번에 대입한다. 제스처 탭은 `ActionOptions` 도 되돌린다(맨 위·아래 스크롤 키가 그 탭에 있으므로).
+- 로그인 항목: 토글은 `launchAtLogin.state.isOn` 을 읽고 `setEnabled` 를 부른다. 시스템 상태가 단일 출처다. `AppModel` 은 `Observations`(macOS 26)로 `state.isOn` 을 지켜보다 `preferences.launchAtLogin` 미러를 맞춘다(컨트롤러의 400ms 지연 새로고침도 따라간다).
+- 검지·약지 간격 자동 설정: 시트가 나타나면 `beginIndexRingDistanceCalibration()` 이 `isEnabled = false` 인 저장하지 않은 사본을 `apply` 한다. 이 동안 다른 설정이 바뀌어도 적용은 사본 규칙을 따른다. 시트가 사라지면 `endIndexRingDistanceCalibration(measuredDistance:)` 가 저장된 설정을 다시 `apply` 하고, 적용을 눌렀으면 측정값을 저장한다(아키텍처 2.8).
+
+### 2.3 상태 표시
+
+- `GestureActivityStatus` 우선순위: 꺼짐 → MultitouchSupport 없음 → 트랙패드 없음 → 손쉬운 사용 권한 없음 → 프레임 미수신(`framesNotReceived`) → 트랙패드 제스처 꺼짐 → 켜짐. 메뉴 첫 줄과 메뉴 막대 아이콘(`hand.tap`, `hand.raised.slash`, 주의 필요 시 `exclamationmark.triangle`)에 쓴다.
+- 일반 탭의 트랙패드 상태는 `runtime.status`(가용성, 기기, 마지막 인식 제스처)와, 탭이 보이는 동안 `runtime.touchFrames()` 를 읽어 만든 `TouchActivity`(받은 프레임 여부, 기기별 `isInContact` 접촉 수의 합)다. 값이 바뀔 때만 상태를 갱신해 125 Hz 프레임마다 다시 그리지 않는다.
+- 권한 영역에는 `runtime.status.isEventTapActive` 를 "클릭·스크롤 처리" 로 보이고, 플랫폼 노트 b3 에 따라 "권한을 끄기 전에 먼저 종료" 안내를 둔다.
+
+## 3. 화면 구성
+
+창: 780 x 600 고정 콘텐츠, 툴바 탭 5개(일반 `gearshape`, 제스처 `hand.tap`, 문자 `scribble.variable`, 인식 `slider.horizontal.3`, 정보 `info.circle`). macOS 26 의 기본 설정 창(툴바 탭 + 그룹 Form)을 따른다. 27 전용 API 는 쓰지 않았다.
+
+| 탭 | 내용 |
+| --- | --- |
+| 일반 | FourGesture 사용, 트랙패드 제스처 사용 / 로그인 시 실행(상태 문구, 다시 확인, 승인 대기 시 시스템 설정), 메뉴 막대 아이콘(숨긴 뒤 다시 실행하면 설정 창이 열린다는 안내) / 손쉬운 사용 권한(상태, 권한 요청, 시스템 설정 열기, 다시 확인, 클릭·스크롤 처리, 끄기 전 종료 안내) / 트랙패드(상태, 기기와 크기, 터치 입력 수신, 지금 닿은 손가락, 마지막 인식 제스처) / 시스템 제스처와 겹침(목록, 트랙패드 설정 열기) / 진단(로그 수준) |
+| 제스처 | 왼쪽: "모든 앱" + 앱 항목 목록(아이콘, 삼상 체크박스, `+` 메뉴 = 실행 중인 앱 + 다른 앱…, `-` = 선택한 앱 지우기). 오른쪽: 앱 항목이면 "지정하지 않은 모든 제스처" 행, 이어서 계열별 32개 행(체크박스, Jitouch 영문 이름, 현지화한 설명, 액션 선택기). 아래: 맨 위·아래로 스크롤하는 키(Home/End, ⌘↑/⌘↓), 기본값 복원 |
+| 문자 | 위: 문자 제스처 사용, 획 보기, 두 손가락 그리기, 한 손가락 그리기. 가운데: 제스처 탭과 같은 편집기(글자 25개, 방향 14개. 방향은 화살표 기호로 설명). 아래: 최전면 앱 기준 안내, 기본값 복원 |
+| 인식 | 탭 시간(0.10~0.40초, 0.03 간격), 민감도(4~10, 6/9 간격), 쓰는 손, 검지·약지 간격(10~45%, 1% 간격, 초기화, 자동 설정…), 기본값 복원 |
+| 정보 | 아이콘, 이름, 버전(빌드), 한 줄 설명 |
+
+메뉴 막대 메뉴: 상태 문구(비활성 항목), FourGesture 끄기/켜기, 설정 열기…(⌘,), FourGesture 종료(⌘Q).
+
+## 4. 바인딩 편집 규칙
+
+`GestureBindingTable` 확장(`Sources/Features/Bindings/GestureBindingTable+Editing.swift`)이 편집을 모두 맡고 `GestureBindingTableEditingTests` 가 고정한다.
+
+| 선택 | 모든 앱 | 앱 항목 |
+| --- | --- | --- |
+| 모든 앱 설정 사용 | 없음 | 그 앱의 바인딩 삭제(전역 또는 unassigned 로 넘어감) |
+| 동작 안 함 | 바인딩 삭제 | `.none` 바인딩(전역을 가림) |
+| 내장 액션, 사용자 액션 | 바인딩을 만들거나 바꾸고 켠다 | 같음 |
+
+- 액션을 고르면 그 행은 켜진다. 바인딩이 없는 행의 체크박스는 비활성이다(켤 대상이 없다).
+- "지정하지 않은 모든 제스처" 체크박스는 `UnassignedGesturesEntry` 를 만들거나 `isEnabled` 를 바꾼다. 끈 항목은 지우지 않고 꺼진 채 남긴다(삼상 계산에서 "일부" 로 보이게).
+- 삼상: 그 범위의 바인딩 `isEnabled` 와 (앱이면) unassigned 항목을 모은다. 모두 켜짐이면 전체, 하나라도 켜짐이면 일부, 그 외(빈 경우 포함)는 없음. 클릭하면 전체일 때 모두 끄고, 아니면 모두 켠다.
+- 앱 추가는 bundle id 가 같으면 무시한다. 앱을 지우거나 기본값을 복원해 선택한 앱이 사라지면 "모든 앱" 을 보인다.
+
+## 5. 액션 선택기
+
+`ActionPickerOptions`(테스트: `ActionPickerOptionsTests`)
+
+- 내장 액션은 `BuiltInActionCategory` 순서의 구획으로 보인다(탭과 앱, 편집, 윈도우, 시스템, 스크롤, 마우스, 미디어, 실행, 모드).
+- `GestureAction.isAllowed(for:)` 를 따른다. One-Fix One-Slide 는 창 이동/크기 조절만, 가장자리 스크롤은 자동 스크롤만, 그 밖에는 모드 액션을 뺀 전부다.
+- 문자 제스처는 `isOfferedForCharacterGestures` 인 것만 보인다.
+- 커서 위의 탭 선택은 범위가 Safari(`com.apple.Safari`) 앱 항목일 때만 보인다.
+- 지금 바인딩된 값은 목록에 없어도 항목으로 남긴다(선택이 비지 않게).
+- 사용자 액션: 키보드 단축키…(녹화 시트), 앱 실행…(앱 선택 패널), 파일 열기…(파일·폴더 선택 패널), 웹사이트 열기…(주소 시트. 앞뒤 공백을 지우고 `://` 가 없으면 `http://` 를 붙인다. 계약 `GestureAction.openURL` 설명을 따름). 모드 제스처에는 보이지 않는다.
+- 단축키 녹화: 로컬 키 이벤트 모니터. Esc 는 녹화를 멈춘다. 수정 키 기호 순서는 fn ⌃ ⌥ ⇧ ⌘. 화살표·F 키·Home/End 처럼 시스템이 항상 `.function` 플래그를 싣는 키는 fn 을 기록하지 않는다. 키 이름은 현재 ASCII 호환 자판에서 그 키가 수정 키 없이 내는 문자(`ASCIIKeyboardLayout`, `UCKeyTranslate`. 한글 입력 상태에서도 영문 글자)를 대문자로 저장하고, 실패하면 이벤트의 수정 키 없는 문자를 쓴다. Return·Tab·화살표·F 키 등은 저장 값과 무관하게 기호로 보인다. 스페이스는 현지화한 이름이다.
+- 앱 이름은 실행 중인 앱의 `localizedName` 이나 앱 번들의 표시 이름(`.app` 제거)이다.
+
+## 6. 오버레이 (`GestureFeedbackOverlay`)
+
+- 패널 세 개(그리기, Move/Resize 표시기, 실패 알림)는 모두 테두리 없는 `NSPanel`(`.nonactivatingPanel`), 투명 배경, 그림자 없음, `ignoresMouseEvents = true`, `hidesOnDeactivate = false`, 레벨 `.statusBar`, 모든 Space 와 전체 화면 보조 창으로 둔다. 마우스 입력을 가로채지 않고 앱을 활성화하지 않는다.
+- 그리기: `.began` 에서 `NSEvent.mouseLocation` 이 있는 화면의 보이는 영역 가운데에 550 x 400 패널을 놓고, 끝날 때까지 그 화면에 둔다. 경로는 정규화 좌표를 패널 안쪽 28pt 여백에 맞춰 y 를 뒤집어 그린다(흰 반투명 14pt 위에 붉은 8pt). 힌트는 72pt 붉은 반투명 글자, 인식 실패 힌트는 `?`. `.ended`/`.cancelled` 에서 바로 숨긴다. 획 보기를 끄면 배경과 힌트만 보인다. 이 설정은 `AppDelegate` 가 `overlay.showsStrokes` 클로저로 `model.settings` 를 읽게 묶는다(계약 `init()` 에 인자가 없으므로).
+- 표시기: 44pt 사각형, 커서 오른쪽 아래 18pt. 이동 `arrow.up.and.down.and.arrow.left.and.right`, 크기 조절 `arrow.up.left.and.arrow.down.right`.
+- 실패 알림: 커서가 있는 화면 위쪽 가운데(보이는 영역 위 끝에서 48pt), 최대 폭 440pt, 4초 뒤 숨김. 같은 문구는 10초 안에 다시 보이지 않는다(`ActionFailureNoticeThrottle`. 다른 문구는 바로 바꿔 보인다). 크기는 `NSHostingController.sizeThatFits(in:)` 에 폭 440 을 제안해 구하고 `sizingOptions = []` 로 둔다. 기본 옵션은 글자를 최소 폭으로 접어 잰 최소 크기를 창에 걸어 패널이 화면 높이만큼 커진다(스크래치 측정: 최소 높이 1409pt).
+
+## 7. 문자열
+
+- `Localizable.xcstrings`: 한국어 원문 키, en·ja 번역 236개. 제스처 이름(트랙패드 32개, 문자 39개)과 "Home / End", "⌘↑ / ⌘↓" 는 현지화하지 않는다(`Text(verbatim:)`). Launchpad 액션은 "앱 / Apps / アプリ" 다.
+- 프로젝트는 `SWIFT_EMIT_LOC_STRINGS = NO` 라 빌드가 카탈로그를 바꾸지 않는다. 키를 더하거나 고치면 스크래치 경로로 `SWIFT_EMIT_LOC_STRINGS=YES` 빌드를 해 `*.stringsdata` 의 `Localizable` 키를 모으고, 카탈로그 키 집합과 정확히 같은지 확인한다(이번 작업에서 236개 일치 확인).
+- `LocalizationCatalogTests` 는 모든 항목에 en·ja `translated` 값이 있고 형식 지정자 종류·개수가 키와 같은지 검사한다.
+- 앱 번들에는 ko.lproj 가 없지만 `CFBundleLocalizations` 에 ko 가 있어 한국어 사용자(언어 목록 ko, en)는 ko 로 해석되고 키(한국어 원문)를 본다. 빌드 산출물로 `Bundle.preferredLocalizations(from:forPreferences:)` 결과를 확인했다.
+
+## 8. 화면 검증 방법
+
+`Tests/App/SettingsWindowCaptureTests` 는 환경 변수가 있을 때만 실행된다. 테스트 호스트(방금 빌드한 Debug 앱)에서 실제 `SettingsWindowController` 창과 개별 뷰를 투명도 0, 마우스 무시 상태로 띄우고 `cacheDisplay` 로 자기 창만 그려 PNG 로 저장한다. 화면 전체 캡처와 입력 조작은 하지 않는다.
+
+```sh
+TEST_RUNNER_FOURGESTURE_UI_CAPTURE_DIRECTORY=<스크래치>/captures/ko \
+  xcodebuild -project FourGesture.xcodeproj -scheme FourGesture -configuration Debug \
+  -derivedDataPath <스크래치>/dd-app -destination 'platform=macOS' \
+  -only-testing:FourGestureTests/SettingsWindowCaptureTests -testLanguage ko -testRegion KR test-without-building
+```
+
+결과 폴더의 `build-info.txt` 에 번들 경로, 실행 파일 수정 시각, 언어가 남는다. 메뉴 막대 메뉴(`NSMenu`)는 이 방식으로 그릴 수 없어 문자열만 일반 뷰로 확인하고, 상호작용은 `docs/quality-assurance/ui-manual-checks.md` 에 둔다.
+
+## 9. 통합 단계에서 바꿀 지점
+
+1. `AppDelegate.init` 의 `StubGestureRecognizer(configuration:)` 를 `TrackpadGestureRecognizer(configuration:)` 로 바꾸고 `import GestureEngine` 을 더한다(`project.yml` 의 GestureEngine 링크와 함께).
+2. `MultitouchAvailability.framesNotReceived` 에서 입력 모니터링이 필요하다고 확인되면 일반 탭 트랙패드 영역에 설정 열기 버튼을 더한다(계약 추가 필요, 아키텍처 2.8).
+3. 실기에서 그리기 오버레이의 크기·색, 표시기 위치, 실패 알림 위치와 시간을 조정한다.
+4. 기본 바인딩·충돌 안내가 바뀌면 `PreviewAppServices.sample` 과 캡처를 다시 본다.
+
+## 10. 결정과 근거
+
+- 설정 창은 SwiftUI `Settings` 장면 대신 `NSTabViewController` 툴바 창을 직접 만든다. macOS 14 이후 설정 장면을 코드에서 여는 공개 방법은 뷰 안의 `openSettings`/`SettingsLink` 뿐이라, 아이콘을 숨긴 상태의 reopen 에서 열 수 없다. 직접 만든 창은 같은 모양(툴바 탭, `.preference` 스타일)이고 캡처 테스트도 실제 창을 그대로 쓴다.
+- 메뉴 막대는 `.menu` 스타일이다. Jitouch 메뉴(켜기·끄기, 설정, 종료)와 같고 시스템 메뉴 모양을 그대로 쓴다.
+- 제스처 행은 바인딩 유무와 무관하게 32개를 모두 보인다. 제스처마다 설명을 보여 주라는 요구와, 앱 항목에서 "모든 앱 설정 사용" 으로 전역 상속을 드러내기 위해서다(Jitouch 는 행을 추가하는 방식).
+- 삼상 체크박스는 `NSButton`(`allowsMixedState`)을 감싼다. 상태 계산을 테스트한 모델 확장에서 그대로 받기 위해서다. 클릭 직후 버튼이 스스로 다음 상태로 넘어가지 않게 표시 상태를 되돌린 뒤 모델을 바꾼다.
+- 실패 알림은 알림 센터가 아니라 HUD 패널이다. 알림 권한 요청이 필요 없고, 권한이 없을 때 반복되는 문구를 직접 합칠 수 있다.
+- `launch` 전 설정 변경을 저장하지 않는다. XCTest 호스트로 뜬 앱에서 어떤 경로로든 사용자 설정 파일이 바뀌지 않게 하려는 것이다.
+- 검지·약지 간격 자동 설정은 터치마다 두 손가락만 닿은 프레임들의 x 간격 평균을 표본으로 삼고, 결과는 "검지·중지 표본의 최댓값과 검지·약지 표본의 최솟값의 중간" 을 허용 범위로 자른다(사양 8.2 의 의도). 세 손가락 이상이 닿은 터치와 다른 기기 프레임은 버린다.

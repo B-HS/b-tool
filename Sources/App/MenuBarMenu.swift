@@ -2,13 +2,20 @@ import AppKit
 import SwiftUI
 
 struct MenuBarMenu: View {
-    static let symbolName = "hand.tap"
+    let openSettings: @MainActor () -> Void
+
+    @Environment(AppModel.self) private var model
 
     var body: some View {
-        SettingsLink {
-            Text("설정 열기…")
+        Text(verbatim: model.activityStatus.localizedTitle)
+        Button {
+            model.settings.isEnabled.toggle()
+        } label: {
+            Text(model.settings.isEnabled ? "FourGesture 끄기" : "FourGesture 켜기")
         }
-        .keyboardShortcut(",")
+        Divider()
+        Button("설정 열기…", action: openSettings)
+            .keyboardShortcut(",")
         Divider()
         Button("FourGesture 종료") {
             NSApplication.shared.terminate(nil)
