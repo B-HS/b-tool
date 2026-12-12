@@ -34,15 +34,23 @@ Jitouch 의 트랙패드 제스처 기능을 대체하는 macOS 26 이상용 메
 
 ### 3단계 통합과 검증
 
-- [ ] 통합: GestureEngine 링크, 실제 인식기 연결, 계약 문구 반영, 전체 경로 테스트 (opus)
-- [ ] 리뷰 3갈래: 시스템 안전성·동시성, 사양 대조·첫 실행 경험, 코드 품질·UI·문자열 (opus)
-- [ ] 리뷰 결과 수정 (opus)
-- [ ] 문서 마무리: README, 릴리스 노트, 첫 실행 확인 목록 (sonnet)
-- [ ] 최종 검증: Debug·Release 빌드, 테스트, 버전 검사, actionlint (sonnet)
-- [ ] 3단계 커밋 (메인)
+- [x] 통합: GestureEngine 링크, 실제 인식기 연결, 계약 문구 6건 반영, 전체 경로 테스트 29개 (opus) — 커서 아래 앱 조회 시점 어긋남 1건 수정. `docs/memory/integration-notes.md`
+- [x] 리뷰 3갈래: 시스템 안전성·동시성, 사양 대조·첫 실행 경험, 코드 품질·UI·문자열 (opus) — critical 0, major 3, minor 28
+- [x] 리뷰 결과 수정 (opus) — 21건 수정(major 3건 모두: 창 활성화 실패 시 키가 다른 앱으로 가던 문제, 첫 실행에 창이 없던 문제, 아이콘을 숨긴 채 실행하면 UI 가 없던 문제), 2건 기각, 9건 보류. `docs/bug/review-2026-12-12.md`
+- [x] 문서 마무리: README, `docs/release-notes/v0.1.0.md`, `docs/quality-assurance/first-run-checklist.md` (sonnet)
+- [x] 최종 검증 (sonnet) — 버전 검사, actionlint, 패키지 테스트 164개, 앱 테스트 186개(캡처 테스트 1개 건너뜀), Debug·Release 빌드, ad-hoc 서명 검증, ZIP 패키징, Release 앱 8초 실행 모두 통과. 로그는 세션 스크래치의 `final-verify/` 에 있고 메인이 핵심 줄을 확인했다
+- [x] 3단계 커밋 (메인)
+
+보류한 것(이유는 `docs/bug/review-2026-12-12.md` 와 `docs/memory/integration-notes.md`)
+
+- 설정 파일 쓰기 실패를 UI 에 드러내기(계약 변경 필요)
+- 제스처 탭 행의 충돌 표시, 메뉴 상태 줄의 권한 버튼, 배치·여백 다듬기
+- 창/윈도우 용어 통일과 두 문자열 카탈로그의 표기 관례(사용자 결정 필요)
+- Core 와 Features 에 중복된 자판 조회·키 코드 표 정리, `TouchFrameScript` 를 제품 라이브러리에서 분리
 
 ### 사용자 확인 대기
 
+- [ ] 실제 트랙패드 확인 — `docs/quality-assurance/first-run-checklist.md` 순서대로. 지금까지 터치 프레임을 한 번도 관찰하지 못해 좌표 방향, 상태 번호, 임계값이 모두 실기 미검증이다
 - [ ] GitHub 저장소 생성과 push — 외부 공개 작업이라 확인 후 진행
-- [ ] 저장소 시크릿 등록: `MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` — 값은 사용자만 입력할 수 있다
-- [ ] 실제 트랙패드에서 제스처 수동 확인 — 손쉬운 사용 권한 부여가 필요하다
+- [ ] 저장소 시크릿 등록: `MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` — 값은 사용자만 입력할 수 있다. 없으면 ad-hoc 서명 draft 로 만들어진다
+- [ ] 실기 확인 뒤 결정할 것: `docs/memory/engine-review.md` 10절의 1·2·5·6번, 그리기 중 스크롤 억제, 한 손가락 그리기의 커서 숨김 방식
