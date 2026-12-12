@@ -4,7 +4,7 @@ import GestureCore
 /// Builds deterministic ``TouchFrame`` sequences for recognizer tests.
 ///
 /// Every emitting step appends frames spaced by ``frameInterval``; durations are rounded to whole
-/// intervals. A finger is in `makeTouch` in the frame emitted by ``touchDown(_:size:)``, `touching`
+/// intervals. A finger is in `makeTouch` in the frame emitted by ``touchDown(_:size:majorAxis:minorAxis:angle:)``, `touching`
 /// afterwards, and `breakTouch` in the frame emitted by ``lift(_:)``. After the last finger lifts one
 /// empty frame follows, as the device does.
 public struct TouchFrameScript: Sendable {
@@ -39,11 +39,26 @@ public struct TouchFrameScript: Sendable {
         contacts.map(\.id)
     }
 
-    /// Places new fingers at the same instant and emits one frame.
-    public mutating func touchDown(_ fingers: [Int: TouchPoint], size: Double = defaultContactSize) {
+    /// Places new fingers at the same instant and emits one frame. The ellipse axes and angle describe the
+    /// contact shape; a large difference between the axes marks a palm.
+    public mutating func touchDown(
+        _ fingers: [Int: TouchPoint],
+        size: Double = defaultContactSize,
+        majorAxis: Double = 0,
+        minorAxis: Double = 0,
+        angle: Double = 0
+    ) {
         for (id, position) in fingers.sorted(by: { $0.key < $1.key }) {
             precondition(!contacts.contains { $0.id == id }, "Finger \(id) is already down")
-            contacts.append(TouchContact(id: id, phase: .makeTouch, position: position, size: size))
+            contacts.append(TouchContact(
+                id: id,
+                phase: .makeTouch,
+                position: position,
+                size: size,
+                angle: angle,
+                majorAxis: majorAxis,
+                minorAxis: minorAxis
+            ))
         }
         emitFrame()
         contacts = contacts.map { contact in
@@ -53,8 +68,15 @@ public struct TouchFrameScript: Sendable {
         }
     }
 
-    public mutating func touchDown(_ id: Int, at position: TouchPoint, size: Double = defaultContactSize) {
-        touchDown([id: position], size: size)
+    public mutating func touchDown(
+        _ id: Int,
+        at position: TouchPoint,
+        size: Double = defaultContactSize,
+        majorAxis: Double = 0,
+        minorAxis: Double = 0,
+        angle: Double = 0
+    ) {
+        touchDown([id: position], size: size, majorAxis: majorAxis, minorAxis: minorAxis, angle: angle)
     }
 
     /// Moves the listed fingers in straight lines to their targets over `duration`, emitting one frame per
