@@ -56,6 +56,13 @@ final class SystemGestureFalsePositiveTests: XCTestCase {
         XCTAssertEqual(five.play(), [])
     }
 
+    func testThumbAndThreeFingerPinchEmitsOnlyVerticalSwipes() {
+        XCTAssertEqual(thumbAndThreeFingerPinch(spreading: false), [.threeSwipeDown, .fourSwipeDown])
+        XCTAssertEqual(thumbAndThreeFingerPinch(spreading: true), [.threeSwipeUp, .fourSwipeUp])
+        XCTAssertEqual(thumbAndThreeFingerPinch(spreading: false, configuration: makeConfiguration(excluding: Self.swipes)), [])
+        XCTAssertEqual(thumbAndThreeFingerPinch(spreading: true, configuration: makeConfiguration(excluding: Self.swipes)), [])
+    }
+
     func testTwoFingerScrollIsNeitherDrawingNorSideScroll() {
         let configuration = drawingConfiguration(oneFinger: true)
         let scrolls: [[Int: TouchPoint]] = [
@@ -79,6 +86,34 @@ final class SystemGestureFalsePositiveTests: XCTestCase {
                 XCTAssertEqual(harness.play(), [], "\(fingers) staggered \(isStaggered)")
             }
         }
+    }
+
+    private func thumbAndThreeFingerPinch(
+        spreading: Bool,
+        configuration: GestureRecognizerConfiguration = makeConfiguration()
+    ) -> Set<TrackpadGesture> {
+        var recognized: Set<TrackpadGesture> = []
+        for gatheredThumbY in [0.25, 0.35] {
+            for thumbY in [0.03, 0.2] {
+                for fingerY in [0.7, 0.9] {
+                    let gathered = [
+                        1: point(0.45, gatheredThumbY),
+                        2: point(0.48, gatheredThumbY + 0.1),
+                        3: point(0.53, gatheredThumbY + 0.14),
+                        4: point(0.58, gatheredThumbY + 0.1),
+                    ]
+                    let spread = [1: point(0.3, thumbY), 2: point(0.45, fingerY), 3: point(0.55, fingerY + 0.04), 4: point(0.65, fingerY)]
+                    var harness = GestureHarness(configuration: configuration)
+                    harness.script.touchDown(spreading ? gathered : spread)
+                    harness.script.move(spreading ? spread : gathered, over: 0.2)
+                    harness.script.liftAll()
+                    let events = harness.play()
+                    XCTAssertEqual(events.count, events.trackpadGestures.count)
+                    recognized.formUnion(events.trackpadGestures)
+                }
+            }
+        }
+        return recognized
     }
 
     private func systemSwipe(

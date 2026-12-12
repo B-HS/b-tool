@@ -11,7 +11,7 @@ struct LaunchAtLoginRow: View {
             } set: { isOn in
                 launchAtLogin.setEnabled(isOn)
             }) {
-                Text("로그인 시 실행")
+                Text("로그인 시 열기")
                 Text(verbatim: launchAtLogin.state.localizedTitle)
             }
             if let message = launchAtLogin.lastErrorMessage {

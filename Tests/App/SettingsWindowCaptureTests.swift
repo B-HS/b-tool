@@ -28,12 +28,13 @@ final class SettingsWindowCaptureTests: XCTestCase {
         let model = PreviewAppServices.sample.makeLaunchedModel()
 
         let controller = SettingsWindowController(model: model)
-        showInvisibly(controller.window)
+        let settingsWindow = controller.loadWindow()
+        showInvisibly(settingsWindow)
         for (index, tab) in SettingsTab.allCases.enumerated() {
             controller.select(tab)
-            try capture(controller.window, named: "\(index + 1)-settings-\(tab)", in: directory)
+            try capture(settingsWindow, named: "\(index + 1)-settings-\(tab)", in: directory)
         }
-        controller.window.orderOut(nil)
+        settingsWindow.orderOut(nil)
 
         try capture(
             GeneralSettingsView().environment(model)
@@ -80,6 +81,16 @@ final class SettingsWindowCaptureTests: XCTestCase {
             .environment(model)
             .padding(),
             named: "13-menu-content-strings",
+            in: directory
+        )
+        try capture(
+            Form {
+                SystemGestureConflictSection()
+            }
+            .formStyle(.grouped)
+            .environment(PreviewAppServices().makeLaunchedModel())
+            .frame(width: SettingsTab.contentSize.width),
+            named: "14-conflicts-none",
             in: directory
         )
         try buildDescription.write(to: directory.appending(path: "build-info.txt"), atomically: true, encoding: .utf8)

@@ -28,6 +28,8 @@ targets:
     dependencies:
       - package: GestureKit
         product: GestureCore
+      - package: GestureKit
+        product: GestureEngine
     settings:
       base:
         PRODUCT_NAME: FourGesture

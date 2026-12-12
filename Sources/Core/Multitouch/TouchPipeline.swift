@@ -51,6 +51,9 @@ final class TouchPipeline: Sendable {
             var clampedFrame = frame
             clampedFrame.timestamp = state.clamp(frame.timestamp)
             state.emit(state.recognizer.process(clampedFrame))
+            if previousContactCount > 0, state.totalContactCount == 0 {
+                state.continuation.yield(.touchEnded)
+            }
             scheduleDeadline(&state)
         }
     }

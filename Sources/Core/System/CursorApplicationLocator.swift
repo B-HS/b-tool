@@ -55,3 +55,5 @@ final class CursorApplicationLocator: Sendable {
         return role as? String
     }
 }
+
+extension CursorApplicationLocator: CursorApplicationLocating {}

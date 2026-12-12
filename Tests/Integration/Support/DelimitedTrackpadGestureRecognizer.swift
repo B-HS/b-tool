@@ -1,47 +1,53 @@
 import Foundation
 import GestureCore
+import GestureEngine
 
-struct StubGestureRecognizer: GestureRecognizer {
-    private(set) var configuration: GestureRecognizerConfiguration
+struct DelimitedTrackpadGestureRecognizer: GestureRecognizer {
+    static let delimiter = GestureEvent.autoScroll(.changed(verticalPixels: -.infinity))
+
+    private var engine: TrackpadGestureRecognizer
+
+    var configuration: GestureRecognizerConfiguration {
+        engine.configuration
+    }
 
     var nextDeadline: TimeInterval? {
-        nil
+        engine.nextDeadline
     }
 
     init(configuration: GestureRecognizerConfiguration) {
-        self.configuration = configuration
+        engine = TrackpadGestureRecognizer(configuration: configuration)
     }
 
     mutating func configure(_ configuration: GestureRecognizerConfiguration) -> [GestureEvent] {
-        self.configuration = configuration
-        return []
+        engine.configure(configuration)
     }
 
     mutating func process(_ frame: TouchFrame) -> [GestureEvent] {
-        []
+        engine.process(frame)
     }
 
     mutating func advance(to timestamp: TimeInterval) -> [GestureEvent] {
-        []
+        engine.advance(to: timestamp) + [Self.delimiter]
     }
 
     mutating func buttonDown(_ click: PhysicalClick) -> ClickAssessment {
-        .pass
+        engine.buttonDown(click)
     }
 
     mutating func buttonUp(_ click: PhysicalClick) -> [GestureEvent] {
-        []
+        engine.buttonUp(click)
     }
 
     mutating func assessScroll(_ scroll: ScrollSample) -> InputDisposition {
-        .pass
+        engine.assessScroll(scroll)
     }
 
     mutating func cancelWindowManipulation(at timestamp: TimeInterval) -> [GestureEvent] {
-        []
+        engine.cancelWindowManipulation(at: timestamp)
     }
 
     mutating func reset() -> [GestureEvent] {
-        []
+        engine.reset()
     }
 }

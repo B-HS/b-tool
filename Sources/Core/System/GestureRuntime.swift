@@ -20,7 +20,6 @@ final class GestureRuntime: GestureRuntimeControlling {
     private let bridge: MultitouchBridge
     private let effects: SystemEffects
     private let lifecycle = SystemLifecycleObserver()
-    private let cursorLocator = CursorApplicationLocator()
     private let frameReception = FrameReceptionMonitor()
 
     @ObservationIgnored private var settings = TouchPipeline.inactiveSettings
@@ -85,6 +84,9 @@ final class GestureRuntime: GestureRuntimeControlling {
             pipeline.reset()
         }
         updateConflicts()
+        if wasRecognitionActive != settings.isRecognitionActive {
+            updateEventTap()
+        }
     }
 
     func stop() {
@@ -117,6 +119,8 @@ final class GestureRuntime: GestureRuntimeControlling {
         switch output {
         case .touchBegan:
             noteTouchObserved()
+            refreshCursorApplication()
+        case .touchEnded:
             refreshCursorApplication()
         case .gestureEvents(let events):
             for event in events {
@@ -171,12 +175,14 @@ final class GestureRuntime: GestureRuntimeControlling {
         case .willSleep:
             rebuildTask?.cancel()
             stopDevices()
+            updateEventTap()
         case .didWake:
             scheduleDeviceRebuild(after: Self.wakeRebuildDelay)
         case .sessionDidResignActive:
             isSessionActive = false
             rebuildTask?.cancel()
             stopDevices()
+            updateEventTap()
         case .sessionDidBecomeActive:
             isSessionActive = true
             scheduleDeviceRebuild(after: Self.wakeRebuildDelay)
@@ -199,6 +205,7 @@ final class GestureRuntime: GestureRuntimeControlling {
             status.availability = inventory.trackpads.isEmpty ? .noTrackpad : .available
         }
         watchFrameReception(inventory)
+        updateEventTap()
     }
 
     private func stopDevices() {
@@ -295,11 +302,11 @@ final class GestureRuntime: GestureRuntimeControlling {
         guard status.isRunning else {
             return
         }
-        let isTrusted = AXIsProcessTrusted()
-        if isTrusted, !effects.eventTap.isEventTapActive {
+        let needsEventTap = AXIsProcessTrusted() && settings.isRecognitionActive && !status.devices.isEmpty
+        if needsEventTap, !effects.eventTap.isEventTapActive {
             effects.eventTap.installEventTap()
         }
-        if !isTrusted, effects.eventTap.isEventTapActive {
+        if !needsEventTap, effects.eventTap.isEventTapActive {
             effects.eventTap.removeEventTap()
         }
         let isEventTapActive = effects.eventTap.isEventTapActive
@@ -319,13 +326,18 @@ final class GestureRuntime: GestureRuntimeControlling {
         guard settings.isRecognitionActive else {
             return
         }
-        Task { @MainActor [weak self, cursorLocator] in
-            guard let cursorApplication = await cursorLocator.locate(), let self,
+        Task { @MainActor [weak self, locator = effects.cursorApplication] in
+            guard let cursorApplication = await locator.locate(), let self,
                   self.applicationContext.cursor != cursorApplication else {
                 return
             }
             self.applicationContext.cursor = cursorApplication
             self.pipeline.updateApplicationContext(self.applicationContext)
+            let excludedGestures = self.applicationContext.excludedGestures.map(\.rawValue).sorted()
+            Logger.coreRuntime.coreLog(
+                .debug,
+                "cursor application \(cursorApplication.bundleIdentifier ?? "unknown"), excluded \(excludedGestures)"
+            )
         }
     }
 

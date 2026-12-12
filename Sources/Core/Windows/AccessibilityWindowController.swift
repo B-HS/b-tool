@@ -21,11 +21,14 @@ final class AccessibilityWindowController: WindowControlling, ManipulatedWindowA
         grabbedWindow?.frame
     }
 
-    func activateWindowUnderCursor() {
-        guard let window = windowUnderCursor() else {
-            return
+    func activateWindowUnderCursor() -> Bool {
+        guard let element = elementUnderCursor(), let processIdentifier = element.processIdentifier else {
+            return false
         }
-        activate(window)
+        if let window = Self.window(containing: element), activate(window) {
+            return true
+        }
+        return processIdentifier == NSWorkspace.shared.frontmostApplication?.processIdentifier
     }
 
     func toggleFullScreen(_ target: WindowTarget) -> Bool {
@@ -142,6 +145,10 @@ final class AccessibilityWindowController: WindowControlling, ManipulatedWindowA
     }
 
     private func windowUnderCursor() -> AccessibilityElement? {
+        elementUnderCursor().flatMap(Self.window(containing:))
+    }
+
+    private func elementUnderCursor() -> AccessibilityElement? {
         let location = cursorLocation
         var hitElement: AXUIElement?
         guard AXUIElementCopyElementAtPosition(
@@ -156,7 +163,11 @@ final class AccessibilityWindowController: WindowControlling, ManipulatedWindowA
         guard let processIdentifier = element.processIdentifier, processIdentifier != ownProcessIdentifier else {
             return nil
         }
-        return element.role == kAXWindowRole ? element : element.child(kAXWindowAttribute)
+        return element
+    }
+
+    private static func window(containing element: AccessibilityElement) -> AccessibilityElement? {
+        element.role == kAXWindowRole ? element : element.child(kAXWindowAttribute)
     }
 
     private func frontmostFocusedWindow() -> AccessibilityElement? {
@@ -169,12 +180,13 @@ final class AccessibilityWindowController: WindowControlling, ManipulatedWindowA
             .child(kAXFocusedWindowAttribute)
     }
 
-    private func activate(_ window: AccessibilityElement) {
+    @discardableResult
+    private func activate(_ window: AccessibilityElement) -> Bool {
         window.perform(kAXRaiseAction)
         guard let processIdentifier = window.processIdentifier else {
-            return
+            return false
         }
-        AccessibilityElement(AXUIElementCreateApplication(processIdentifier))
+        return AccessibilityElement(AXUIElementCreateApplication(processIdentifier))
             .set(kAXFrontmostAttribute, to: NSNumber(value: true))
     }
 

@@ -24,10 +24,12 @@ struct SystemGestureConflictSection: View {
                 }
             }
             HStack {
-                Text("겹치는 시스템 제스처를 끄거나 FourGesture 제스처의 동작을 바꾸세요.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !conflicts.isEmpty {
+                    Text("겹치는 시스템 제스처를 끄거나 FourGesture 제스처의 동작을 바꾸세요.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Spacer()
                 Button("트랙패드 설정 열기") {
                     model.runtime.openTrackpadSettings()

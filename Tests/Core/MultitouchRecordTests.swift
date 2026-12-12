@@ -98,6 +98,14 @@ final class MultitouchRecordTests: XCTestCase {
         XCTAssertEqual(MultitouchRecord.phase(rawState: 99), .notTracking)
     }
 
+    func testRecordCountIsCappedAtTheFrameworkBufferSize() {
+        let contacts = (1...MultitouchRecord.maximumCount + 1).map { RawContact(pathIndex: Int32($0), state: 4, position: (0.5, 0.5)) }
+
+        let frame = makeFrame(from: contacts, timestamp: 1, sequenceNumber: 1)
+
+        XCTAssertEqual(frame.contacts.map(\.id), Array(1...MultitouchRecord.maximumCount))
+    }
+
     func testMissingRecordsMakeAnEmptyFrame() {
         let frame = MultitouchRecord.frame(records: nil, count: 0, device: Self.device, timestamp: 3, sequenceNumber: 9)
 

@@ -30,13 +30,15 @@ public enum InputDisposition: String, Hashable, Sendable {
 /// The recognizer's verdict on a button-down, returned synchronously on the event tap thread.
 ///
 /// Rules for the system layer:
-/// 1. ``disposition`` `.suppress` wins: drop the down event and its matching dragged and up events.
-/// 2. Otherwise, when ``clickGesture`` is set, resolve its action. A click-convertible action
+/// 1. Deliver ``events`` through the ordered event channel whatever the ``disposition``, before acting on
+///    the rest of the assessment.
+/// 2. ``disposition`` `.suppress` wins: drop the down event and its matching dragged and up events.
+/// 3. Otherwise, when ``clickGesture`` is set, resolve its action. A click-convertible action
 ///    (``BuiltInAction/clickConversion``) rewrites the down, dragged and up events in place; any other
 ///    action drops them and runs the action; no action lets them pass. Resolution uses only the settings
 ///    and cursor application snapshot held with the recognizer, never an Accessibility query or the main
 ///    actor, so the event tap callback stays short.
-/// 3. Otherwise pass the event.
+/// 4. Otherwise pass the event.
 public struct ClickAssessment: Hashable, Sendable {
     public static let pass = ClickAssessment(disposition: .pass, clickGesture: nil, events: [])
 
@@ -44,7 +46,8 @@ public struct ClickAssessment: Hashable, Sendable {
     /// ``TrackpadGesture/threeFingerClick`` or ``TrackpadGesture/fourFingerClick`` when the button went
     /// down with that many fingers on the surface; `nil` otherwise. Reported regardless of bindings.
     public var clickGesture: TrackpadGesture?
-    /// Events caused by the click, such as ending window manipulation or cancelling drawing.
+    /// Events caused by the click, such as ending window manipulation or cancelling drawing, or settled
+    /// by its timestamp, such as a confirmed Four-Finger Tap. They come with either disposition.
     public var events: [GestureEvent]
 
     public init(disposition: InputDisposition, clickGesture: TrackpadGesture?, events: [GestureEvent]) {

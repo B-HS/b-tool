@@ -88,6 +88,26 @@ final class AppModelTests: XCTestCase {
         XCTAssertTrue(preview.settingsStore.savedSettings.isEmpty)
     }
 
+    func testSettingsWindowOpensAfterLaunchWithoutAccessibilityPermission() {
+        let unlaunched = AppModel(services: PreviewAppServices(permissionState: .notGranted).services)
+        let model = PreviewAppServices(permissionState: .notGranted).makeLaunchedModel()
+
+        XCTAssertFalse(unlaunched.needsSettingsWindowAfterLaunch(isLaunchedAsLoginItem: false))
+        XCTAssertTrue(model.needsSettingsWindowAfterLaunch(isLaunchedAsLoginItem: false))
+        XCTAssertTrue(model.needsSettingsWindowAfterLaunch(isLaunchedAsLoginItem: true))
+    }
+
+    func testSettingsWindowOpensAfterAUserLaunchWhileTheMenuBarIconIsHidden() {
+        var hiddenIcon = GestureSettings.defaults
+        hiddenIcon.preferences.showsMenuBarIcon = false
+        let visibleIconModel = PreviewAppServices().makeLaunchedModel()
+        let hiddenIconModel = PreviewAppServices(settings: hiddenIcon).makeLaunchedModel()
+
+        XCTAssertFalse(visibleIconModel.needsSettingsWindowAfterLaunch(isLaunchedAsLoginItem: false))
+        XCTAssertTrue(hiddenIconModel.needsSettingsWindowAfterLaunch(isLaunchedAsLoginItem: false))
+        XCTAssertFalse(hiddenIconModel.needsSettingsWindowAfterLaunch(isLaunchedAsLoginItem: true))
+    }
+
     func testShutdownStopsRuntimeAndFlushesSettings() {
         let preview = PreviewAppServices()
         let model = preview.makeLaunchedModel()

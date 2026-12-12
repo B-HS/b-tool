@@ -47,39 +47,26 @@ final class TouchPipelineTests: XCTestCase {
         XCTAssertEqual(outputs, [
             .touchBegan,
             .gestureEvents([PipelineRecordingRecognizer.marker(0, at: 1)]),
+            .touchEnded,
             .gestureEvents([PipelineRecordingRecognizer.marker(1, at: 2)]),
             .touchBegan,
             .gestureEvents([PipelineRecordingRecognizer.marker(2, at: 4)]),
         ])
     }
 
-    func testTouchBeganWaitsUntilEveryDeviceIsReleased() async {
+    func testTouchBoundariesSpanEveryDevice() async {
         let pipeline = TouchPipeline { PipelineRecordingRecognizer(configuration: $0, log: RecognizerCallLog()) }
 
         pipeline.process(.pipelineTestFrame(at: 1, contactCount: 1, device: 1))
         pipeline.process(.pipelineTestFrame(at: 2, contactCount: 1, device: 2))
         pipeline.process(.pipelineTestFrame(at: 3, contactCount: 0, device: 1))
         pipeline.process(.pipelineTestFrame(at: 4, contactCount: 1, device: 1))
+        pipeline.process(.pipelineTestFrame(at: 5, contactCount: 0, device: 1))
+        pipeline.process(.pipelineTestFrame(at: 6, contactCount: 0, device: 2))
 
-        let touchBeganCount = await pipeline.outputsUntilReset().filter { $0 == .touchBegan }.count
+        let boundaries = await pipeline.outputsUntilReset().filter { $0 == .touchBegan || $0 == .touchEnded }
 
-        XCTAssertEqual(touchBeganCount, 1)
-    }
-
-    func testStubRecognizerProducesNoGestureEvents() async {
-        let pipeline = TouchPipeline { StubGestureRecognizer(configuration: $0) }
-
-        pipeline.process(.pipelineTestFrame(at: 1, contactCount: 3))
-        _ = pipeline.buttonDown(PhysicalClick(button: .left, timestamp: 2))
-        pipeline.process(.pipelineTestFrame(at: 3, contactCount: 0))
-        pipeline.process(.pipelineTestFrame(at: 4, contactCount: 1))
-
-        var iterator = pipeline.outputs.makeAsyncIterator()
-        let first = await iterator.next()
-        let second = await iterator.next()
-
-        XCTAssertEqual(first, .touchBegan)
-        XCTAssertEqual(second, .touchBegan)
+        XCTAssertEqual(boundaries, [.touchBegan, .touchEnded])
     }
 
     func testTimerCallsAdvanceAtNextDeadline() async throws {

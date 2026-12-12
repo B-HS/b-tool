@@ -14,7 +14,7 @@ struct MenuBarMenu: View {
             Text(model.settings.isEnabled ? "FourGesture 끄기" : "FourGesture 켜기")
         }
         Divider()
-        Button("설정 열기…", action: openSettings)
+        Button("설정…", action: openSettings)
             .keyboardShortcut(",")
         Divider()
         Button("FourGesture 종료") {

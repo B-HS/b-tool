@@ -51,7 +51,7 @@ struct BindingList<Gesture: BindingEditorGesture>: View {
             title: gesture.displayName,
             summary: gesture.summary
         ) {
-            ActionPicker(options: options, current: options.choice(for: binding)) { choice in
+            ActionPicker(title: gesture.displayName, options: options, current: options.choice(for: binding)) { choice in
                 guard case .requestCustom(let kind) = choice else {
                     table.select(choice, for: gesture, in: scope)
                     return

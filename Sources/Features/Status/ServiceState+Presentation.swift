@@ -8,7 +8,7 @@ extension MultitouchAvailability {
         case .available:
             String(localized: "사용 가능")
         case .frameworkUnavailable:
-            String(localized: "이 macOS 에서 트랙패드 입력을 읽을 수 없습니다.")
+            String(localized: "이 버전의 macOS 에서 트랙패드 입력을 읽을 수 없습니다.")
         case .noTrackpad:
             String(localized: "연결된 트랙패드가 없습니다.")
         case .framesNotReceived:

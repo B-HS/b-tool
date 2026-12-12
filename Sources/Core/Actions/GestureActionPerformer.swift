@@ -9,19 +9,22 @@ final class GestureActionPerformer: GestureActionPerforming {
     private let system: any SystemCommandPerforming
     private let presenter: any GestureFeedbackPresenting
     private let isAccessibilityTrusted: @MainActor () -> Bool
+    private let isScreenLocked: @MainActor () -> Bool
 
     init(
         input: any SyntheticInputPosting,
         windows: any WindowControlling,
         system: any SystemCommandPerforming,
         presenter: any GestureFeedbackPresenting,
-        isAccessibilityTrusted: @escaping @MainActor () -> Bool
+        isAccessibilityTrusted: @escaping @MainActor () -> Bool,
+        isScreenLocked: @escaping @MainActor () -> Bool
     ) {
         self.input = input
         self.windows = windows
         self.system = system
         self.presenter = presenter
         self.isAccessibilityTrusted = isAccessibilityTrusted
+        self.isScreenLocked = isScreenLocked
     }
 
     func perform(
@@ -31,21 +34,31 @@ final class GestureActionPerformer: GestureActionPerforming {
         options: ActionOptions
     ) {
         let steps = ActionPlanner.steps(for: action, gesture: gesture, in: applicationContext, options: options)
+        guard !steps.isEmpty else {
+            return
+        }
+        if isScreenLocked() {
+            Logger.coreActions.coreLog(.info, "action for \(gesture.rawValue) skipped while the screen is locked")
+            return
+        }
         if steps.contains(where: \.requiresAccessibility), !isAccessibilityTrusted() {
             Logger.coreActions.coreLog(.notice, "action for \(gesture.rawValue) skipped without accessibility permission")
             presenter.presentActionFailure(ActionFailure.accessibilityPermissionMissing.message)
             return
         }
         for step in steps {
-            run(step)
+            guard run(step) else {
+                Logger.coreActions.coreLog(.info, "action for \(gesture.rawValue) skipped without a window to activate under the cursor")
+                return
+            }
         }
     }
 
-    private func run(_ step: ActionStep) {
+    private func run(_ step: ActionStep) -> Bool {
         do throws(ActionFailure) {
             switch step {
             case .activateWindowUnderCursor:
-                windows.activateWindowUnderCursor()
+                return windows.activateWindowUnderCursor()
             case .postKeys(let combination):
                 input.postKeys(combination)
             case .postMediaKey(let mediaKey):
@@ -86,6 +99,7 @@ final class GestureActionPerformer: GestureActionPerforming {
         } catch {
             presenter.presentActionFailure(error.message)
         }
+        return true
     }
 
     private func runScript(atPath path: String) {

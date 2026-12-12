@@ -85,7 +85,6 @@ final class ActionPlannerTests: XCTestCase {
     func testApplicationSpecificKeyExceptions() {
         let activate = Self.activate
         let cases: [(BuiltInAction, String, [ActionStep])] = [
-            (.reopenClosedTab, Application.safari, [command("z")]),
             (.selectTabAboveCursor, Application.safari, [.selectTabUnderCursor]),
             (.refresh, Application.mail, [activate, command("n", [.shift])]),
             (.refresh, "com.apple.Preview", []),
@@ -101,6 +100,26 @@ final class ActionPlannerTests: XCTestCase {
         for (action, application, expected) in cases {
             XCTAssertEqual(steps(.builtIn(action), cursorApplication: application), expected, "\(action) in \(application)")
         }
+    }
+
+    func testReopenClosedTabFollowsTheFrontmostApplicationThatReceivesTheKeys() {
+        let safariUnderCursor = ApplicationContext(
+            cursor: CursorApplication(bundleIdentifier: Application.safari, isOverFinderScrollArea: false),
+            frontmostBundleIdentifier: Application.editor
+        )
+        let safariInFront = ApplicationContext(
+            cursor: CursorApplication(bundleIdentifier: Application.editor, isOverFinderScrollArea: false),
+            frontmostBundleIdentifier: Application.safari
+        )
+
+        XCTAssertEqual(
+            ActionPlanner.steps(for: .builtIn(.reopenClosedTab), gesture: Self.trackpadGesture, in: safariUnderCursor, options: .defaults),
+            [command("t", [.shift])]
+        )
+        XCTAssertEqual(
+            ActionPlanner.steps(for: .builtIn(.reopenClosedTab), gesture: Self.trackpadGesture, in: safariInFront, options: .defaults),
+            [command("z")]
+        )
     }
 
     func testScrollToEdgeMethodChoosesCommandArrowsOutsideWord() {

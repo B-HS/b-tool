@@ -26,7 +26,7 @@ struct TrackpadStatusSection: View {
                 }
             }
             LabeledContent("터치 입력") {
-                Text(touchActivity.hasReceivedFrames ? "받는 중" : "아직 받지 않음")
+                Text(touchActivity.hasReceivedFrames ? "받음" : "아직 받지 않음")
             }
             LabeledContent("지금 닿은 손가락") {
                 Text(touchActivity.fingerCount, format: .number)

@@ -2,6 +2,7 @@ import GestureCore
 import SwiftUI
 
 struct ActionPicker: View {
+    let title: String
     let options: ActionPickerOptions
     let current: ActionChoice
     let onSelect: @MainActor (ActionChoice) -> Void
@@ -30,7 +31,7 @@ struct ActionPicker: View {
                 }
             }
         } label: {
-            EmptyView()
+            Text(verbatim: title)
         }
         .labelsHidden()
     }

@@ -1,3 +1,4 @@
+import ApplicationServices
 import CoreGraphics
 import Foundation
 import GestureCore
@@ -13,6 +14,8 @@ private struct EventTapResources {
 
 final class EventTap: Sendable {
     private static let threadName = "com.bhs.fourgesture.event-tap"
+    private static let permissionQueueLabel = "com.bhs.fourgesture.event-tap-permission"
+    private static let permissionCheckInterval = DispatchTimeInterval.seconds(1)
     private static let eventsOfInterest: CGEventMask = [
         CGEventType.leftMouseDown, .leftMouseUp, .leftMouseDragged,
         .rightMouseDown, .rightMouseUp, .rightMouseDragged,
@@ -31,12 +34,31 @@ final class EventTap: Sendable {
     }
 
     private let pipeline: TouchPipeline
+    private let isProcessTrusted: @Sendable () -> Bool
+    private let isButtonPressed: @Sendable (MouseButton) -> Bool
     private let router = Mutex(ClickRouter())
     private let resources = Mutex<EventTapResources?>(nil)
     private let installationCount = Atomic<Int>(0)
+    private let permissionTimer: any DispatchSourceTimer
 
-    init(pipeline: TouchPipeline) {
+    init(
+        pipeline: TouchPipeline,
+        isProcessTrusted: @escaping @Sendable () -> Bool = { AXIsProcessTrusted() },
+        isButtonPressed: @escaping @Sendable (MouseButton) -> Bool = { CGEventSource.buttonState(.hidSystemState, button: $0.cgButton) }
+    ) {
         self.pipeline = pipeline
+        self.isProcessTrusted = isProcessTrusted
+        self.isButtonPressed = isButtonPressed
+        permissionTimer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: Self.permissionQueueLabel, qos: .utility))
+        permissionTimer.setEventHandler { [weak self] in
+            self?.removeIfPermissionRevoked()
+        }
+        permissionTimer.schedule(deadline: .distantFuture, repeating: .never)
+        permissionTimer.resume()
+    }
+
+    deinit {
+        permissionTimer.cancel()
     }
 
     var isEventTapActive: Bool {
@@ -61,13 +83,14 @@ final class EventTap: Sendable {
             }
             CGEvent.tapEnable(tap: port, enable: false)
             resources = EventTapResources(installation: installation, port: port, source: source)
+            permissionTimer.schedule(deadline: .now() + Self.permissionCheckInterval, repeating: Self.permissionCheckInterval)
             return true
         }
         guard isCreated else {
             Logger.coreEventTap.coreLog(.error, "event tap could not be created")
             return
         }
-        router.withLock { $0.reset() }
+        forgetButtonsReleasedOutsideTheTap()
         let thread = Thread { [self] in
             runLoop(for: installation)
         }
@@ -88,9 +111,9 @@ final class EventTap: Sendable {
                 CFRunLoopStop(runLoop)
             }
             resources = nil
+            permissionTimer.schedule(deadline: .distantFuture, repeating: .never)
             return true
         }
-        router.withLock { $0.reset() }
         if wasInstalled {
             Logger.coreEventTap.coreLog(.notice, "event tap removed")
         }
@@ -131,7 +154,7 @@ final class EventTap: Sendable {
     }
 
     private func reenable(after type: CGEventType) {
-        router.withLock { $0.reset() }
+        forgetButtonsReleasedOutsideTheTap()
         resources.withLock { resources in
             guard let port = resources?.port else {
                 return
@@ -140,6 +163,30 @@ final class EventTap: Sendable {
         }
         let reason = type == .tapDisabledByTimeout ? "timeout" : "user input"
         Logger.coreEventTap.coreLog(.notice, "event tap re-enabled after \(reason)")
+    }
+
+    private func forgetButtonsReleasedOutsideTheTap() {
+        let releasedButtons = router.withLock { $0.pendingButtons }.filter { !isButtonPressed($0) }
+        guard !releasedButtons.isEmpty else {
+            return
+        }
+        router.withLock { router in
+            for button in releasedButtons {
+                router.forget(button)
+            }
+        }
+        let timestamp = ProcessInfo.processInfo.systemUptime
+        for button in releasedButtons {
+            pipeline.buttonUp(PhysicalClick(button: button, timestamp: timestamp))
+        }
+    }
+
+    private func removeIfPermissionRevoked() {
+        guard isEventTapActive, !isProcessTrusted() else {
+            return
+        }
+        Logger.coreEventTap.coreLog(.notice, "accessibility permission revoked, removing event tap")
+        removeEventTap()
     }
 
     private func route(_ transition: ButtonTransition, of button: MouseButton, at timestamp: TimeInterval) -> ClickRoute {

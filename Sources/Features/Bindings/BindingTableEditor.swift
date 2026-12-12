@@ -27,7 +27,7 @@ struct BindingTableEditor<Gesture: BindingEditorGesture>: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ApplicationScopeList(table: $table, selection: $selectedScope) {
+            ApplicationScopeList(table: $table, selection: Binding { displayedScope } set: { selectedScope = $0 }) {
                 fileRequest = .addApplication
                 isChoosingFile = true
             }

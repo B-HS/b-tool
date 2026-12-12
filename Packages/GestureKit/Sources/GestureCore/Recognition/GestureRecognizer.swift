@@ -15,6 +15,10 @@ import Foundation
 /// exception is ``advance(to:)``, which does nothing when its timestamp is not later than the latest one
 /// seen.
 ///
+/// "The latest timestamp seen" is the latest one passed to any requirement except
+/// ``assessScroll(_:)``, which can return no events and therefore neither settles deadlines nor moves
+/// that timestamp.
+///
 /// Continuous events are paired: every `began` is followed by exactly one terminal event (`ended`, or
 /// `cancelled` for drawing), and no intermediate or terminal event is emitted without a preceding `began`.
 public protocol GestureRecognizer: Sendable {
@@ -23,9 +27,9 @@ public protocol GestureRecognizer: Sendable {
     var configuration: GestureRecognizerConfiguration { get }
 
     /// The earliest timestamp at which a timed decision is due, or `nil` when none is pending. When not
-    /// `nil` it is later than the latest timestamp seen. Any call whose timestamp is at or after the
-    /// deadline settles it first, so the caller only needs ``advance(to:)`` when no other input arrives by
-    /// then.
+    /// `nil` it is later than the latest timestamp seen. Any call other than ``assessScroll(_:)`` whose
+    /// timestamp is at or after the deadline settles it first, so the caller only needs ``advance(to:)``
+    /// when no other input arrives by then.
     var nextDeadline: TimeInterval? { get }
 
     /// Replaces the configuration.
@@ -38,6 +42,11 @@ public protocol GestureRecognizer: Sendable {
     mutating func configure(_ configuration: GestureRecognizerConfiguration) -> [GestureEvent]
 
     /// Consumes one frame from any device.
+    ///
+    /// The caller delivers every frame of every device, including the final frame without contacts that a
+    /// device sends after its last finger lifts. A device that touched while another device held the input
+    /// is ignored until that empty frame arrives, so a missing one would leave the device ignored until
+    /// ``reset()``.
     mutating func process(_ frame: TouchFrame) -> [GestureEvent]
 
     /// Lets time pass without a frame, for decisions that depend on elapsed time. Does nothing when
@@ -45,6 +54,9 @@ public protocol GestureRecognizer: Sendable {
     mutating func advance(to timestamp: TimeInterval) -> [GestureEvent]
 
     /// A physical button went down. Called on the event tap thread before the event is delivered.
+    ///
+    /// While a One-Fix tap is pending or has just fired, only a left button press is suppressed; right and
+    /// other buttons pass.
     mutating func buttonDown(_ click: PhysicalClick) -> ClickAssessment
 
     /// A physical button went up. Whether the up event passes is decided by the system layer from the
@@ -52,14 +64,15 @@ public protocol GestureRecognizer: Sendable {
     mutating func buttonUp(_ click: PhysicalClick) -> [GestureEvent]
 
     /// Decides whether a native scroll event passes, for example to drop scrolling that fights auto scroll
-    /// or that happens during a three-finger swipe.
+    /// or continuous scrolling that happens during a three-finger swipe. It neither settles deadlines nor
+    /// moves the latest timestamp seen.
     mutating func assessScroll(_ scroll: ScrollSample) -> InputDisposition
 
     /// Ends window manipulation because the system layer could not continue it (no target window, resize
     /// failure). Returns `.windowManipulation(.ended)` when the mode was active.
     mutating func cancelWindowManipulation(at timestamp: TimeInterval) -> [GestureEvent]
 
-    /// Drops all touch state. Returns events that end active continuous gestures and drawing. Used on
-    /// sleep, device list rebuild and when the trackpad switch turns off.
+    /// Drops all touch state. Returns events that end active continuous gestures and drawing. The caller
+    /// invokes it on sleep, whenever it rebuilds the device list and when the trackpad switch turns off.
     mutating func reset() -> [GestureEvent]
 }

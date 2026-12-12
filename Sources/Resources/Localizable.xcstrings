@@ -284,7 +284,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "隠す"
+            "value" : "非表示"
           }
         }
       }
@@ -817,7 +817,7 @@
         }
       }
     },
-    "다시 녹화" : {
+    "다시 기록" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1025,7 +1025,7 @@
         }
       }
     },
-    "로그인 시 실행" : {
+    "로그인 시 열기" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1361,18 +1361,18 @@
         }
       }
     },
-    "받는 중" : {
+    "받음" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Receiving"
+            "value" : "Received"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "受信中"
+            "value" : "受信済み"
           }
         }
       }
@@ -1633,18 +1633,18 @@
         }
       }
     },
-    "설정 열기…" : {
+    "설정…" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Settings…"
+            "value" : "Settings…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "設定を開く…"
+            "value" : "設定…"
           }
         }
       }
@@ -2513,7 +2513,7 @@
         }
       }
     },
-    "이 macOS 에서 트랙패드 입력을 읽을 수 없습니다." : {
+    "이 버전의 macOS 에서 트랙패드 입력을 읽을 수 없습니다." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2524,23 +2524,23 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この macOS ではトラックパッドの入力を読み取れません。"
+            "value" : "このバージョンの macOS ではトラックパッドの入力を読み取れません。"
           }
         }
       }
     },
-    "이 macOS 에서 트랙패드 입력을 읽을 수 없음" : {
+    "이 버전의 macOS 에서 트랙패드 입력을 읽을 수 없음" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Can't Read Trackpad Input on This macOS"
+            "value" : "Can't Read Trackpad Input on This Version of macOS"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この macOS ではトラックパッドの入力を読み取れない"
+            "value" : "このバージョンの macOS ではトラックパッドの入力を読み取れない"
           }
         }
       }
@@ -2833,7 +2833,7 @@
         }
       }
     },
-    "제스처가 보낼 키 조합을 누르세요. Esc 를 누르면 녹화를 멈춥니다." : {
+    "제스처가 보낼 키 조합을 누르세요. Esc 를 누르면 기록을 멈춥니다." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {

@@ -117,7 +117,7 @@ final class GestureRuntimeOutputTests: XCTestCase {
         let recorder = RuntimeRecordingEffects()
         let runtime = GestureRuntime(
             presenter: recorder,
-            makeRecognizer: { StubGestureRecognizer(configuration: $0) },
+            makeRecognizer: { PipelineRecordingRecognizer(configuration: $0) },
             makeEffects: { _, _ in recorder.systemEffects }
         )
         return (runtime, recorder)

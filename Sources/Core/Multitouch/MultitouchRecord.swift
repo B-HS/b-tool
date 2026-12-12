@@ -3,6 +3,7 @@ import GestureCore
 
 enum MultitouchRecord {
     static let byteCount = 96
+    static let maximumCount = 32
 
     private enum Offset {
         static let pathIndex = 16
@@ -25,7 +26,7 @@ enum MultitouchRecord {
         sequenceNumber: Int
     ) -> TouchFrame {
         let contacts = records.map { base in
-            (0..<max(count, 0)).map { contact(at: base + $0 * byteCount) }
+            (0..<min(max(count, 0), maximumCount)).map { contact(at: base + $0 * byteCount) }
         } ?? []
         return TouchFrame(
             deviceID: device.id,

@@ -1,3 +1,4 @@
+import CoreGraphics
 import GestureCore
 import XCTest
 @testable import FourGesture
@@ -9,6 +10,7 @@ final class GestureActionPerformerTests: XCTestCase {
         frontmostBundleIdentifier: "com.example.editor"
     )
     private static let commandQ = KeyCombination(key: .character("q"), modifiers: .command)
+    private static let tabKey: CGKeyCode = 0x30
     private static let scriptWaitLimit = 100
 
     func testStepsRunInPlannedOrder() {
@@ -17,6 +19,40 @@ final class GestureActionPerformerTests: XCTestCase {
         perform(performer, .builtIn(.quit), for: .trackpad(.oneFixPressTwoSlideDown))
 
         XCTAssertEqual(recorder.calls, [.activateWindowUnderCursor, .postKeys(Self.commandQ), .postLeftButtonRelease])
+    }
+
+    func testKeysAreNotSentWhenNoWindowUnderTheCursorCanBeActivated() {
+        let (performer, recorder) = makePerformer()
+        recorder.activatesWindow = false
+
+        perform(performer, .builtIn(.closeTab), for: .trackpad(.oneFixTwoSlideDown))
+        perform(performer, .builtIn(.quit), for: .trackpad(.oneFixPressTwoSlideDown))
+        perform(performer, .builtIn(.fullScreen), for: .trackpad(.fourSwipeUp))
+
+        XCTAssertEqual(recorder.calls, [.activateWindowUnderCursor, .activateWindowUnderCursor, .activateWindowUnderCursor])
+    }
+
+    func testStepsWithoutActivationStillRunWhenNoWindowCanBeActivated() {
+        let (performer, recorder) = makePerformer()
+        recorder.activatesWindow = false
+
+        perform(performer, .builtIn(.nextTab), for: .trackpad(.oneFixRightTap))
+        perform(performer, .builtIn(.closeTab), for: .character(.w))
+
+        XCTAssertEqual(recorder.calls, [
+            .postKeys(KeyCombination(key: .virtualKey(Self.tabKey), modifiers: .control)),
+            .postKeys(KeyCombination(key: .character("w"), modifiers: .command)),
+        ])
+    }
+
+    func testNothingRunsWhileTheScreenIsLocked() {
+        let (performer, recorder) = makePerformer(isAccessibilityTrusted: false, isScreenLocked: true)
+
+        perform(performer, .builtIn(.quit), for: .trackpad(.oneFixPressTwoSlideDown))
+        perform(performer, .launchApplication(ApplicationIdentity(bundleIdentifier: "com.example.app", displayName: "App")), for: .character(.a))
+        perform(performer, .openFile(path: "/tmp/tidy.scpt"), for: .trackpad(.fourFingerTap))
+
+        XCTAssertTrue(recorder.calls.isEmpty)
     }
 
     func testMissingAccessibilityPermissionIsPresentedInsteadOfPostingInput() {
@@ -97,14 +133,18 @@ final class GestureActionPerformerTests: XCTestCase {
         performer.perform(action, for: gesture, in: Self.editorContext, options: .defaults)
     }
 
-    private func makePerformer(isAccessibilityTrusted: Bool = true) -> (GestureActionPerformer, RecordingActionEffects) {
+    private func makePerformer(
+        isAccessibilityTrusted: Bool = true,
+        isScreenLocked: Bool = false
+    ) -> (GestureActionPerformer, RecordingActionEffects) {
         let recorder = RecordingActionEffects()
         let performer = GestureActionPerformer(
             input: recorder,
             windows: recorder,
             system: recorder,
             presenter: recorder,
-            isAccessibilityTrusted: { isAccessibilityTrusted }
+            isAccessibilityTrusted: { isAccessibilityTrusted },
+            isScreenLocked: { isScreenLocked }
         )
         return (performer, recorder)
     }

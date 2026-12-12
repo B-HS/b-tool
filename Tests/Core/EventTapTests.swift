@@ -86,16 +86,46 @@ final class EventTapTests: XCTestCase {
         XCTAssertNil(suppressing.handle(.scrollWheel, try scrollEvent()))
     }
 
-    func testDisabledTapNotificationPassesAndForgetsPendingPairs() throws {
-        let tap = EventTap(pipeline: pipeline(clickAssessment: Self.threeFingerClick, binding: .builtIn(.middleClick)))
+    func testDisabledTapReportsButtonsReleasedWhileItWasOffAndForgetsTheirPairs() throws {
+        let log = RecognizerCallLog()
+        let tap = EventTap(
+            pipeline: pipeline(log: log, clickAssessment: Self.threeFingerClick, binding: .builtIn(.middleClick)),
+            isButtonPressed: { _ in false }
+        )
         let notification = try mouseEvent(.leftMouseDown)
         _ = tap.handle(.leftMouseDown, try mouseEvent(.leftMouseDown))
 
         XCTAssertTrue(tap.handle(.tapDisabledByTimeout, notification) === notification)
-        let up = try XCTUnwrap(tap.handle(.leftMouseUp, try mouseEvent(.leftMouseUp)))
 
+        XCTAssertEqual(buttonUpCount(in: log), 1)
+        XCTAssertNotNil(tap.handle(.scrollWheel, try scrollEvent()))
+        let up = try XCTUnwrap(tap.handle(.leftMouseUp, try mouseEvent(.leftMouseUp)))
         XCTAssertEqual(up.type, .leftMouseUp)
         XCTAssertFalse(tap.isEventTapActive)
+    }
+
+    func testDisabledTapKeepsTheConversionOfAButtonThatIsStillHeld() throws {
+        let log = RecognizerCallLog()
+        let tap = EventTap(
+            pipeline: pipeline(log: log, clickAssessment: Self.threeFingerClick, binding: .builtIn(.middleClick)),
+            isButtonPressed: { $0 == .left }
+        )
+        _ = tap.handle(.leftMouseDown, try mouseEvent(.leftMouseDown))
+
+        _ = tap.handle(.tapDisabledByUserInput, try mouseEvent(.leftMouseDown))
+        let up = try XCTUnwrap(tap.handle(.leftMouseUp, try mouseEvent(.leftMouseUp)))
+
+        XCTAssertEqual(up.type, .otherMouseUp)
+        XCTAssertEqual(buttonUpCount(in: log), 1)
+    }
+
+    func testDisabledTapWithoutPendingClicksReportsNothing() throws {
+        let log = RecognizerCallLog()
+        let tap = EventTap(pipeline: pipeline(log: log), isButtonPressed: { _ in false })
+
+        _ = tap.handle(.tapDisabledByTimeout, try mouseEvent(.leftMouseDown))
+
+        XCTAssertTrue(recognizerInputCalls(in: log).isEmpty)
     }
 
     private func pipeline(
@@ -140,6 +170,15 @@ final class EventTapTests: XCTestCase {
     private func markIfSynthetic(_ event: CGEvent, _ isSynthetic: Bool) {
         if isSynthetic {
             event.setIntegerValueField(.eventSourceUserData, value: SyntheticInputPoster.eventUserData)
+        }
+    }
+
+    private func buttonUpCount(in log: RecognizerCallLog) -> Int {
+        log.calls.count { call in
+            if case .buttonUp = call {
+                return true
+            }
+            return false
         }
     }
 

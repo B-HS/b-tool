@@ -46,6 +46,26 @@ final class RecognizerContractTests: XCTestCase {
         XCTAssertEqual(harness.play(), [])
     }
 
+    func testLiftingAllFingersBeforeFirstSingleFingerFrameDropsPendingWindowManipulation() {
+        var harness = GestureHarness()
+        XCTAssertEqual(harness.enterWindowManipulation(), [])
+        harness.script.liftAll()
+        XCTAssertEqual(harness.play(), [])
+
+        harness.script.wait(0.1)
+        harness.script.touchDown(3, at: point(0.4, 0.5))
+        harness.script.move(3, to: point(0.6, 0.6), over: 0.1)
+        XCTAssertEqual(harness.play(), [])
+        XCTAssertEqual(harness.click(), ClickAssessment(disposition: .pass, clickGesture: nil, events: []))
+        XCTAssertEqual(harness.release(), [])
+        harness.script.touchDown(4, at: point(0.75, 0.6))
+        harness.script.hold(for: 0.05)
+        harness.script.lift(4)
+        harness.script.hold(for: 0.016)
+        harness.script.liftAll()
+        XCTAssertEqual(harness.play(), [.discrete(.trackpad(.oneFixRightTap))])
+    }
+
     func testConfigureKeepsWindowManipulationUntilRecognitionIsDisabled() {
         var harness = GestureHarness()
         _ = harness.enterWindowManipulation()

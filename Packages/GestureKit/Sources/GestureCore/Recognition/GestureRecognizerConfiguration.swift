@@ -4,13 +4,6 @@ import Foundation
 /// the application under the cursor, or the frontmost application change, and passes it with
 /// ``GestureRecognizer/configure(_:)``.
 public struct GestureRecognizerConfiguration: Hashable, Sendable {
-    public static let disabled = GestureRecognizerConfiguration(
-        isEnabled: false,
-        parameters: .defaults,
-        characterRecognition: .defaults,
-        availableGestures: []
-    )
-
     /// When `false` the recognizer emits nothing and ends any active continuous gesture.
     public var isEnabled: Bool
     public var parameters: RecognitionParameters

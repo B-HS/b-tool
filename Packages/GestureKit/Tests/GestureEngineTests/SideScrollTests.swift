@@ -167,6 +167,7 @@ final class SideScrollTests: XCTestCase {
         harness.script.touchDown(threeFingers)
         _ = harness.play()
         XCTAssertEqual(scroll(&harness, vertical: 3), .suppress)
+        XCTAssertEqual(scroll(&harness, vertical: 3, isContinuous: false), .pass)
         harness.script.lift(3)
         harness.script.hold(for: 0.008)
         _ = harness.play()
@@ -197,12 +198,17 @@ final class SideScrollTests: XCTestCase {
         XCTAssertEqual(harness.recognizer.advance(to: deadline), [.discrete(.trackpad(.fourFingerTap))])
     }
 
-    private func scroll(_ harness: inout GestureHarness, vertical: Double, horizontal: Double = 0) -> InputDisposition {
+    private func scroll(
+        _ harness: inout GestureHarness,
+        vertical: Double,
+        horizontal: Double = 0,
+        isContinuous: Bool = true
+    ) -> InputDisposition {
         harness.recognizer.assessScroll(ScrollSample(
             timestamp: harness.lastFrameTime,
             verticalDelta: vertical,
             horizontalDelta: horizontal,
-            isContinuous: true
+            isContinuous: isContinuous
         ))
     }
 

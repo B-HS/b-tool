@@ -3,7 +3,9 @@ import Foundation
 /// Output of a ``GestureRecognizer``. The system layer turns each event into an action or a mode change.
 ///
 /// Events returned by one call are ordered. A recognized character produces
-/// `.characterDrawing(.ended(character))` followed by `.discrete(.character(character))`.
+/// `.characterDrawing(.ended(character))`, followed by `.discrete(.character(character))` only when the
+/// character is in ``GestureRecognizerConfiguration/availableGestures``. `.ended(nil)` alone means that no
+/// character matched.
 /// ``TrackpadGesture/threeFingerClick`` and ``TrackpadGesture/fourFingerClick`` are never delivered here;
 /// they arrive through ``ClickAssessment/clickGesture``.
 public enum GestureEvent: Hashable, Sendable {
@@ -71,7 +73,8 @@ public enum CharacterDrawingMethod: String, Hashable, Sendable, Codable {
 public enum CharacterDrawingEvent: Hashable, Sendable {
     /// Drawing started. Two-finger drawing begins once the stroke is validated, with the points drawn so
     /// far in `path`. One-finger drawing begins as soon as the start gesture completes, with an empty
-    /// `path`, so that the system layer can record the cursor before the finger moves it.
+    /// `path`, so that the system layer can record the cursor before the finger moves it; the same call
+    /// then returns `.extended` with the starting point.
     case began(CharacterDrawingMethod, path: [TouchPoint])
     /// A new point was appended to the path.
     case extended(TouchPoint)
@@ -79,7 +82,8 @@ public enum CharacterDrawingEvent: Hashable, Sendable {
     case hinted(CharacterGesture?)
     /// Remove a visible hint because drawing continued.
     case hintCleared
-    /// Drawing finished. `nil` means no character matched and no action runs.
+    /// Drawing finished. `nil` means no character matched and no action runs. A matched character runs an
+    /// action only through the `.discrete` event that may follow.
     case ended(CharacterGesture?)
     /// Drawing was abandoned without a result.
     case cancelled

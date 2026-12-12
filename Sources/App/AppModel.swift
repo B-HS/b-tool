@@ -55,6 +55,13 @@ final class AppModel {
         mirrorLaunchAtLoginState()
     }
 
+    func needsSettingsWindowAfterLaunch(isLaunchedAsLoginItem: Bool) -> Bool {
+        guard isLaunched else {
+            return false
+        }
+        return permission.state == .notGranted || (!settings.preferences.showsMenuBarIcon && !isLaunchedAsLoginItem)
+    }
+
     func shutdown() {
         guard isLaunched else {
             return

@@ -65,14 +65,18 @@ final class ClickRouterTests: XCTestCase {
         XCTAssertFalse(router.isConvertingToMiddleClick)
     }
 
-    func testResetForgetsPendingPairs() {
+    func testForgetDropsOnlyThatButtonsPendingPair() {
         var router = ClickRouter()
         _ = router.buttonDown(.left, decision: .convert(.middle))
+        _ = router.buttonDown(.right, decision: .suppress)
+        XCTAssertEqual(router.pendingButtons, [.left, .right])
 
-        router.reset()
+        router.forget(.left)
 
+        XCTAssertEqual(router.pendingButtons, [.right])
         XCTAssertFalse(router.isConvertingToMiddleClick)
         XCTAssertEqual(router.buttonUp(.left), .pass)
+        XCTAssertEqual(router.buttonUp(.right), .drop)
     }
 
     private func rewrite(_ button: MouseButton, _ transition: ButtonTransition, addsCommand: Bool = false) -> ClickRoute {

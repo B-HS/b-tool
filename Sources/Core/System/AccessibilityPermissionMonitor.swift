@@ -19,7 +19,7 @@ final class AccessibilityPermissionMonitor: AccessibilityPermissionControlling {
     func refresh() {
         updateState()
         observeActivationIfNeeded()
-        pollWhileNotGranted()
+        pollIfNeeded()
     }
 
     func requestAccess() {
@@ -41,8 +41,8 @@ final class AccessibilityPermissionMonitor: AccessibilityPermissionControlling {
         }
     }
 
-    private func pollWhileNotGranted() {
-        guard state == .notGranted, pollTask == nil else {
+    private func pollIfNeeded() {
+        guard pollTask == nil else {
             return
         }
         pollTask = Task { @MainActor [weak self] in
@@ -52,10 +52,6 @@ final class AccessibilityPermissionMonitor: AccessibilityPermissionControlling {
                     return
                 }
                 self.updateState()
-                if self.state == .granted {
-                    self.pollTask = nil
-                    return
-                }
             }
         }
     }

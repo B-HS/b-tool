@@ -129,7 +129,8 @@ public struct TrackpadGestureRecognizer: GestureRecognizer {
         if let autoScroll {
             return autoScroll.allows(scroll) ? .pass : .suppress
         }
-        let isThreeFingerSwipePossible = previousFrame.count == TrackpadGesture.threeSwipeUp.fingerCount
+        let isThreeFingerSwipePossible = scroll.isContinuous
+            && previousFrame.count == TrackpadGesture.threeSwipeUp.fingerCount
             && Self.threeFingerSwipes.contains { isAvailable($0) }
         return isThreeFingerSwipePossible ? .suppress : .pass
     }

@@ -110,7 +110,12 @@ extension SystemTrackpadGesture {
         case .threeFingerTapLookUp:
             [.threeFingerTap]
         case .threeFingerDrag:
-            [.threeSwipeUp, .threeSwipeDown, .threeSwipeLeft, .threeSwipeRight]
+            [
+                .oneFixTwoSlideUp, .oneFixTwoSlideDown, .oneFixPressTwoSlideUp, .oneFixPressTwoSlideDown,
+                .twoFixOneSlideUp, .twoFixOneSlideDown, .twoFixOneSlideLeft, .twoFixOneSlideRight,
+                .threeFingerClick, .threeFingerPinchIn, .threeFingerPinchOut,
+                .threeSwipeUp, .threeSwipeDown, .threeSwipeLeft, .threeSwipeRight,
+            ]
         case .threeFingerHorizontalSwipe:
             [.threeSwipeLeft, .threeSwipeRight]
         case .threeFingerVerticalSwipe:
@@ -119,9 +124,13 @@ extension SystemTrackpadGesture {
             [.fourSwipeLeft, .fourSwipeRight]
         case .fourFingerVerticalSwipe:
             [.fourSwipeUp, .fourSwipeDown]
+        case .fourFingerPinch:
+            [.threeSwipeDown, .fourSwipeDown]
+        case .fiveFingerPinch:
+            [.threeSwipeUp, .fourSwipeUp]
         case .twoFingerRightEdgeSwipe:
             [.rightSideScroll]
-        case .tapToClick, .secondaryClick, .fourFingerPinch, .fiveFingerPinch, .twoFingerDoubleTapSmartZoom:
+        case .tapToClick, .secondaryClick, .twoFingerDoubleTapSmartZoom:
             []
         }
     }

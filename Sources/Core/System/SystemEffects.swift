@@ -41,17 +41,28 @@ protocol DrawingCursorControlling: AnyObject {
 }
 
 @MainActor
+protocol CursorApplicationLocating: AnyObject {
+    func locate() async -> CursorApplication?
+}
+
+@MainActor
 struct SystemEffects {
+    private static let screenIsLockedSessionKey = "CGSSessionScreenIsLocked"
+
     let eventTap: any EventTapControlling
     let actions: any GestureActionPerforming
     let windowManipulation: any WindowManipulationPerforming
     let autoScroll: any AutoScrollPerforming
     let drawingCursor: any DrawingCursorControlling
+    let cursorApplication: any CursorApplicationLocating
 
     static func live(pipeline: TouchPipeline, presenter: any GestureFeedbackPresenting) -> SystemEffects {
         let input = SyntheticInputPoster()
         let windows = AccessibilityWindowController()
         let isAccessibilityTrusted: @MainActor () -> Bool = { AXIsProcessTrusted() }
+        let isScreenLocked: @MainActor () -> Bool = {
+            (CGSessionCopyCurrentDictionary() as? [String: Any])?[screenIsLockedSessionKey] as? Bool ?? false
+        }
         return SystemEffects(
             eventTap: EventTap(pipeline: pipeline),
             actions: GestureActionPerformer(
@@ -59,7 +70,8 @@ struct SystemEffects {
                 windows: windows,
                 system: SystemCommandPerformer(),
                 presenter: presenter,
-                isAccessibilityTrusted: isAccessibilityTrusted
+                isAccessibilityTrusted: isAccessibilityTrusted,
+                isScreenLocked: isScreenLocked
             ),
             windowManipulation: WindowManipulator(
                 windows: windows,
@@ -68,7 +80,8 @@ struct SystemEffects {
                 isAccessibilityTrusted: isAccessibilityTrusted
             ),
             autoScroll: AutoScroller(input: input, presenter: presenter, isAccessibilityTrusted: isAccessibilityTrusted),
-            drawingCursor: DrawingCursorController(input: input)
+            drawingCursor: DrawingCursorController(input: input),
+            cursorApplication: CursorApplicationLocator()
         )
     }
 }

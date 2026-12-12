@@ -33,6 +33,7 @@ final class RecordingActionEffects: SyntheticInputPosting, WindowControlling, Sy
         case cancelWindowManipulation
     }
 
+    var activatesWindow = true
     var togglesFullScreen = true
     var systemFailure: ActionFailure?
     private(set) var calls: [Call] = []
@@ -65,8 +66,9 @@ final class RecordingActionEffects: SyntheticInputPosting, WindowControlling, Sy
         calls.append(.moveCursor(location))
     }
 
-    func activateWindowUnderCursor() {
+    func activateWindowUnderCursor() -> Bool {
         calls.append(.activateWindowUnderCursor)
+        return activatesWindow
     }
 
     func toggleFullScreen(_ target: WindowTarget) -> Bool {

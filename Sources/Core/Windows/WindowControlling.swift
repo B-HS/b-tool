@@ -15,7 +15,7 @@ enum WindowPlacement: Hashable, Sendable {
 
 @MainActor
 protocol WindowControlling: AnyObject {
-    func activateWindowUnderCursor()
+    func activateWindowUnderCursor() -> Bool
     func toggleFullScreen(_ target: WindowTarget) -> Bool
     func minimize(_ target: WindowTarget)
     func zoom(_ target: WindowTarget)

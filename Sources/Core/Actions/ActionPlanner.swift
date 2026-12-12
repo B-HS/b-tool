@@ -36,6 +36,7 @@ enum ActionStep: Hashable, Sendable {
 enum ActionPlanner {
     private struct Target {
         let bundleIdentifier: String?
+        let frontmostBundleIdentifier: String?
         let window: WindowTarget
         let activation: [ActionStep]
     }
@@ -70,11 +71,17 @@ enum ActionPlanner {
         case .underCursor:
             Target(
                 bundleIdentifier: applicationContext.cursor.bundleIdentifier,
+                frontmostBundleIdentifier: applicationContext.frontmostBundleIdentifier,
                 window: .underCursor,
                 activation: [.activateWindowUnderCursor]
             )
         case .frontmost:
-            Target(bundleIdentifier: applicationContext.frontmostBundleIdentifier, window: .frontmost, activation: [])
+            Target(
+                bundleIdentifier: applicationContext.frontmostBundleIdentifier,
+                frontmostBundleIdentifier: applicationContext.frontmostBundleIdentifier,
+                window: .frontmost,
+                activation: []
+            )
         }
         let steps = actionSteps(for: action, target: target, options: options)
         guard !steps.isEmpty, case .trackpad(let trackpadGesture) = gesture, trackpadGesture.holdsPhysicalPress else {
@@ -116,7 +123,7 @@ enum ActionPlanner {
         case .closeTab:
             return target.activation + [command("w")]
         case .reopenClosedTab:
-            return [application == BundleIdentifier.safari ? command("z") : command("t", plus: .shift)]
+            return [target.frontmostBundleIdentifier == BundleIdentifier.safari ? command("z") : command("t", plus: .shift)]
         case .selectTabAboveCursor:
             return application == BundleIdentifier.safari ? [.selectTabUnderCursor] : []
         case .refresh:

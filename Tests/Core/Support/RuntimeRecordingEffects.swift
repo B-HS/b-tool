@@ -4,7 +4,7 @@ import GestureCore
 
 @MainActor
 final class RuntimeRecordingEffects: EventTapControlling, GestureActionPerforming, WindowManipulationPerforming,
-    AutoScrollPerforming, DrawingCursorControlling, GestureFeedbackPresenting {
+    AutoScrollPerforming, DrawingCursorControlling, CursorApplicationLocating, GestureFeedbackPresenting {
     enum Call: Equatable {
         case perform(GestureAction, GestureID, ActionOptions)
         case beginWindowManipulation(WindowManipulationMode)
@@ -19,10 +19,24 @@ final class RuntimeRecordingEffects: EventTapControlling, GestureActionPerformin
         case present(CharacterDrawingEvent)
     }
 
+    var cursorApplication: CursorApplication?
     private(set) var calls: [Call] = []
+    private(set) var cursorApplicationLookupCount = 0
+    private(set) var cancelWindowManipulation: (@MainActor () -> Void)?
 
     var systemEffects: SystemEffects {
-        SystemEffects(eventTap: self, actions: self, windowManipulation: self, autoScroll: self, drawingCursor: self)
+        systemEffects(actions: self)
+    }
+
+    func systemEffects(actions: any GestureActionPerforming) -> SystemEffects {
+        SystemEffects(
+            eventTap: self,
+            actions: actions,
+            windowManipulation: self,
+            autoScroll: self,
+            drawingCursor: self,
+            cursorApplication: self
+        )
     }
 
     var isEventTapActive: Bool {
@@ -44,6 +58,7 @@ final class RuntimeRecordingEffects: EventTapControlling, GestureActionPerformin
 
     func beginWindowManipulation(_ mode: WindowManipulationMode, cancel: @escaping @MainActor () -> Void) {
         calls.append(.beginWindowManipulation(mode))
+        cancelWindowManipulation = cancel
     }
 
     func changeWindowManipulationMode(to mode: WindowManipulationMode) {
@@ -76,6 +91,11 @@ final class RuntimeRecordingEffects: EventTapControlling, GestureActionPerformin
 
     func restoreCursorAfterDrawing() {
         calls.append(.restoreCursor)
+    }
+
+    func locate() async -> CursorApplication? {
+        cursorApplicationLookupCount += 1
+        return cursorApplication
     }
 
     func present(_ event: CharacterDrawingEvent) {

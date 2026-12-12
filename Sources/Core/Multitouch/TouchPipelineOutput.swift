@@ -3,6 +3,7 @@ import GestureCore
 
 enum TouchPipelineOutput: Hashable, Sendable {
     case touchBegan
+    case touchEnded
     case gestureEvents([GestureEvent])
     case clickAction(TrackpadGesture, GestureAction)
 }

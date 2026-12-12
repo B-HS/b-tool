@@ -26,6 +26,7 @@ struct WindowManipulationSession: Sendable {
     mutating func step(_ context: RecognitionContext) -> Step {
         var step = Step()
         if !hasBegun {
+            step.isFinished = context.frame.count == 0
             guard context.frame.count == 1 else {
                 return step
             }

@@ -40,7 +40,7 @@ enum GestureActivityStatus: Equatable {
         case .turnedOff:
             String(localized: "FourGesture 꺼짐")
         case .multitouchUnavailable:
-            String(localized: "이 macOS 에서 트랙패드 입력을 읽을 수 없음")
+            String(localized: "이 버전의 macOS 에서 트랙패드 입력을 읽을 수 없음")
         case .noTrackpad:
             String(localized: "트랙패드를 찾지 못함")
         case .accessibilityRequired:

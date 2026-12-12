@@ -26,6 +26,10 @@ struct ClickRouter: Sendable {
         decisions.values.contains(.convert(.middle))
     }
 
+    var pendingButtons: Set<MouseButton> {
+        Set(decisions.keys)
+    }
+
     mutating func buttonDown(_ button: MouseButton, decision: ClickDecision) -> ClickRoute {
         decisions[button] = decision
         return Self.route(for: decision, transition: .down)
@@ -39,8 +43,8 @@ struct ClickRouter: Sendable {
         Self.route(for: decisions.removeValue(forKey: button) ?? .pass, transition: .up)
     }
 
-    mutating func reset() {
-        decisions = [:]
+    mutating func forget(_ button: MouseButton) {
+        decisions[button] = nil
     }
 
     private static func route(for decision: ClickDecision, transition: ButtonTransition) -> ClickRoute {

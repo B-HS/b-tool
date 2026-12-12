@@ -18,7 +18,7 @@ struct ShortcutRecorderSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("키보드 단축키")
                 .font(.headline)
-            Text("제스처가 보낼 키 조합을 누르세요. Esc 를 누르면 녹화를 멈춥니다.")
+            Text("제스처가 보낼 키 조합을 누르세요. Esc 를 누르면 기록을 멈춥니다.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -28,7 +28,7 @@ struct ShortcutRecorderSheet: View {
                 .frame(maxWidth: .infinity, minHeight: Self.displayHeight)
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
             HStack {
-                Button("다시 녹화") {
+                Button("다시 기록") {
                     startRecording()
                 }
                 .disabled(isRecording)
