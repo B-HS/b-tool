@@ -113,7 +113,7 @@ final class GestureFeedbackOverlay: GestureFeedbackPresenting {
         return controller
     }
 
-    private static func makePanel(contentView: NSView) -> NSPanel {
+    static func makePanel(contentView: NSView) -> NSPanel {
         let panel = NSPanel(
             contentRect: .zero,
             styleMask: [.borderless, .nonactivatingPanel],

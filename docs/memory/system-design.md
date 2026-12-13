@@ -1,6 +1,6 @@
 # 시스템 계층 설계 (시스템 1·2)
 
-작성일 2026-12-12. 2단계 시스템 1 작업(멀티터치 브리지, 파이프라인, 런타임, 설정 저장, 권한, 로그인 항목, 수명)과 시스템 2 작업(이벤트 탭, 액션 실행, 창 조작, 자동 스크롤, 그리기 커서)의 결과다. 3단계 통합에서 실제 인식기 연결, 커서 아래 앱 조회 경계, 터치 끝 조회, 엄지와 세 손가락 충돌 안내를 반영했다(`docs/memory/integration-notes.md`). 3단계 리뷰 수정(`docs/bug/review-2026-12-12.md`)에서 활성화 실패·화면 잠금 시 액션 생략, 이벤트 탭 설치 조건과 MainActor 밖 권한 감시, 탭 재활성화 때 버튼 상태 맞추기, 레코드 개수 상한, 3손가락 드래그 겹침을 반영했다. 계약은 `docs/memory/architecture.md`(이하 아키텍처)를 따르고, 이 문서는 `Sources/Core` 안의 내부 구조를 적는다. 시스템 2 의 내용은 8~12절이다.
+작성일 2026-12-12. 2단계 시스템 1 작업(멀티터치 브리지, 파이프라인, 런타임, 설정 저장, 권한, 로그인 항목, 수명)과 시스템 2 작업(이벤트 탭, 액션 실행, 창 조작, 자동 스크롤, 그리기 커서)의 결과다. 3단계 통합에서 실제 인식기 연결, 커서 아래 앱 조회 경계, 터치 끝 조회, 엄지와 세 손가락 충돌 안내를 반영했다(`docs/memory/integration-notes.md`). 3단계 리뷰 수정(`docs/bug/review-2026-12-12.md`)에서 활성화 실패·화면 잠금 시 액션 생략, 이벤트 탭 설치 조건과 MainActor 밖 권한 감시, 탭 재활성화 때 버튼 상태 맞추기, 레코드 개수 상한, 3손가락 드래그 겹침을 반영했다. 2026-12-13 설정 창 충돌 수정(`docs/bug/settings-window-crash-2026-12-13.md`)에서 커서 아래 앱·창 조회를 창 서버 소유자 먼저로 바꿨다(3.1, 10절). 계약은 `docs/memory/architecture.md`(이하 아키텍처)를 따르고, 이 문서는 `Sources/Core` 안의 내부 구조를 적는다. 시스템 2 의 내용은 8~12절이다.
 
 ## 1. 구성 요소
 
@@ -33,8 +33,9 @@
 | `Windows/AccessibilityWindowController.swift` | `AccessibilityWindowController` | AX 창 조회·활성화·전체 화면·최소화·확대·배치·Finder 창 닫기·Safari 탭 선택, Move/Resize 대상 창(10절) |
 | `Windows/WindowGeometry.swift` | `ScreenCoordinates`, `WindowPlacementGeometry`, `WindowPlacementMemory`, `WindowManipulationGeometry` | 좌표 변환, Maximize 계열 프레임과 원래 크기 기억, Move/Resize 계산(순수 값) |
 | `Windows/WindowManipulator.swift` | `WindowManipulator` | Move/Resize 세션, 커서 추적, 표시기 호출, 실패 시 취소 |
+| `Windows/WindowOwner.swift` | `WindowOwner` | 한 지점에서 클릭을 받을 맨 위 창의 소유 프로세스와 bundle id(창 서버, AX 없음, MainActor. 3.1절) |
 | `System/SystemLifecycleObserver.swift` | `SystemLifecycleObserver`, `SystemLifecycleEvent` | `NSWorkspace`·`NSApplication` 알림 → 잠자기, 깨우기, 세션, 앱 활성화, 최전면 앱 변경 |
-| `System/CursorApplicationLocator.swift` | `CursorApplicationLocator` | 커서 아래 앱과 Finder 빈 영역 여부를 AX 로 조회(`CursorApplicationLocating` 구현) |
+| `System/CursorApplicationLocator.swift` | `CursorApplicationLocator` | 커서 아래 앱(`WindowOwner`)과 Finder 빈 영역 여부(Finder 앱 요소 AX)를 조회(`CursorApplicationLocating` 구현, MainActor) |
 | `System/SystemTrackpadPreferences.swift` | `SystemTrackpadPreferences` | 시스템 트랙패드 설정 읽기, 충돌 계산, 트랙패드 설정 화면 열기 |
 | `System/AccessibilityPermissionMonitor.swift` | `AccessibilityPermissionMonitor` | UI 표시용 손쉬운 사용 권한 상태 |
 | `System/LaunchAtLoginController.swift` | `LaunchAtLoginController`, `LaunchAtLoginState(status:)` | `SMAppService.mainApp` 로그인 항목 |
@@ -51,10 +52,24 @@
 | 이벤트 탭 스레드(`com.bhs.fourgesture.event-tap`, userInteractive) | 탭 설치마다 하나 만든다. 자기 run loop 에 탭 소스를 붙이고 `CFRunLoopRun`. 콜백에서 `TouchPipeline.buttonDown`/`buttonUp`/`assessScroll` 을 동기 호출하고 `ClickRouter`(`Mutex`)로 짝을 맞춘다. MainActor 호출과 AX 조회는 하지 않는다(8절) |
 | 스크립트 실행(전역 큐, userInitiated) | `osascript` 프로세스를 띄우고 끝날 때까지 기다린다. 결과는 MainActor `Task` 로 받아 실패를 안내한다 |
 | 파이프라인 타이머 큐(`com.bhs.fourgesture.recognizer-deadline`, userInteractive) | `DispatchSourceTimer` 가 울리면 `advance(to: systemUptime)` |
-| 커서 조회 큐(`com.bhs.fourgesture.cursor-application`, userInitiated) | AX 히트 테스트. 한 번에 하나만 돌고, 진행 중이면 새 요청을 건너뛴다(`Atomic<Bool>`) |
+| 커서 조회 큐(`com.bhs.fourgesture.cursor-application`, userInitiated) | 커서 아래 창이 Finder 일 때만 Finder 앱 요소로 AX 히트 테스트와 역할 읽기. 자기 프로세스에는 요청하지 않는다. 한 번에 하나만 돌고, 진행 중이면 새 요청을 건너뛴다(MainActor 의 `isLocating`) |
 | 핫플러그 큐(`com.bhs.fourgesture.multitouch-hotplug`) | IOKit 알림을 받아 `Task { @MainActor }` 로 재생성 예약만 넘긴다 |
 | 탭 권한 감시 큐(`com.bhs.fourgesture.event-tap-permission`, utility) | 탭이 설치된 동안만 1초마다 `AXIsProcessTrusted()`. `false` 면 그 자리에서 `removeEventTap()`(8절) |
-| MainActor | 순서 채널 소비 루프, 기기 시작·중지, 권한 감시, 수명 알림, 설정 저장, 맥락 갱신과 `configure` 요청, 액션 실행(키·마우스 post, AX 창 조작, Dock 알림, `NSWorkspace`), Move/Resize 커서 추적(16ms 간격 `Task`), 탭 설치·제거 |
+| MainActor | 순서 채널 소비 루프, 기기 시작·중지, 권한 감시, 수명 알림, 설정 저장, 맥락 갱신과 `configure` 요청, 커서 아래 창의 소유자 조회(창 서버), 액션 실행(키·마우스 post, AX 창 조작, Dock 알림, `NSWorkspace`), Move/Resize 커서 추적(16ms 간격 `Task`), 탭 설치·제거 |
+
+메인 스레드 밖 경로 점검(2026-12-13, `docs/bug/settings-window-crash-2026-12-13.md`). 자기 프로세스로 가는 AX 요청은 호출 스레드에서 AppKit·SwiftUI 접근성 코드를 그대로 실행한다. 그래서 어느 스레드에서도 자기 프로세스에 AX 를 묻지 않고(시스템 전체 요소 히트 테스트 없음), 메인 스레드 밖 코드는 AppKit·SwiftUI·자기 UI 상태에 닿지 않는다. 같은 날 리뷰에서 경로별 호출 API, SIL 의 런타임 격리 검사 215곳, AX 대상, 자기 창에 대한 액션을 다시 점검했다(`docs/memory/threading-audit.md`). 아래 표는 그 요약이다.
+
+| 경로 | 닿는 것 | 판정 |
+| --- | --- | --- |
+| MT 콜백(`MultitouchBridge`) | 기기 표·관찰자 `Mutex`, `AsyncStream` yield, 파이프라인 | UI 쪽 관찰자(`TrackpadStatusSection`, `IndexRingCalibrationSheet`)는 SwiftUI `.task`(MainActor)에서 순회한다 |
+| 이벤트 탭 스레드(`EventTap.handle`) | 파이프라인, `ClickRouter`, `CGEventSource.buttonState`, OSLog | AX·AppKit 없음 |
+| 탭 권한 감시 큐 | `AXIsProcessTrusted()`, 탭 제거 | TCC 조회만 한다. 요소 조회 아님 |
+| 파이프라인 타이머 큐 | `advance` | 파이프라인만 |
+| 커서 조회 큐 | Finder 앱 요소 AX | 자기 프로세스 제외는 큐에 넘기기 전에 MainActor 에서 끝낸다 |
+| 핫플러그 큐 | `Task { @MainActor }` 로 재생성 예약 | UI 없음 |
+| 스크립트 실행 큐 | `Process`, 파이프 | 결과는 MainActor 에서 안내. `NSWorkspace.openApplication` 완료 처리기(임의 스레드)는 로그만 남긴다 |
+| `NSEvent` 전역·지역 모니터(`FrameReceptionMonitor`, `ShortcutRecorderSheet`) | MainActor 상태 갱신 | 지역 모니터는 메인 스레드의 이벤트 처리 중에 불린다. 전역 모니터도 메인 스레드라고 본다. AppKit 은 처리기를 창 서버 연결 알림 처리기(`_GlobalObserverHandler`)에서 큐 전환 없이 부른다(디스어셈블리). 실제 스크롤 입력이 필요해 실험하지는 않았다. 처리기는 MainActor 클로저로 컴파일되어 첫머리에 격리 검사가 있으므로(SIL), 메인 밖에서 불리면 같은 방식으로 멈춘다(`threading-audit.md` 3절) |
+| 알림(`SystemLifecycleObserver`, `AccessibilityPermissionMonitor`) | `notifications(named:)` | MainActor `Task` 에서 순회한다 |
 
 - 파이프라인 `Mutex<TouchPipelineState>` 가 보호하는 것: 인식기(`any GestureRecognizer`), 마지막으로 넘긴 timestamp, 설정 스냅샷, `ApplicationContext`, 기기별 접촉 수, 예약한 deadline, 순서 채널 continuation. 아키텍처 3절과 같다.
 - 모든 호출은 잠금 안에서 `max(t, 직전 t)` 로 clamp 한 뒤 인식기를 부른다. `advance(to:)` 도 clamp 한 값을 넘긴다(인식기는 직전 이하이면 no-op).
@@ -78,7 +93,15 @@
 4. 최전면 앱은 `NSWorkspace.didActivateApplicationNotification` 마다 같은 경로로 갱신한다.
 5. 맥락 규칙(`ApplicationContext.excludedGestures`): 커서 아래 앱이 Safari(`com.apple.Safari`)·Firefox(`org.mozilla.firefox`)면 Three-Swipe-Left/Right, 커서가 Finder 의 `AXScrollArea` 위면 One-Fix One-Slide 를 `availableGestures` 에서 뺀다.
 
-커서 조회는 `AXUIElementCopyElementAtPosition(시스템 전체 요소)` → pid → `NSRunningApplication.bundleIdentifier` 다. FourGesture 자신의 창(오버레이)에 걸리면 맥락을 바꾸지 않는다. 권한이 없거나 조회가 실패하면 `CursorApplication.unknown`(bundle id 없음 = 전역 바인딩)이다. 대상 앱이 멈춰 AX 가 기본 시간 제한까지 막혀도 MainActor 는 기다리지 않는다. 전역 `AXUIElementSetMessagingTimeout` 은 시스템 2 의 AX 호출에도 영향을 주므로 바꾸지 않았다.
+커서 조회(`CursorApplicationLocator.locate()`, MainActor)
+
+1. 진행 중인 Finder 조회가 있으면 `nil`(이번 결과 없음).
+2. `CGEvent(source: nil).location` 에서 `WindowOwner.ofWindowReceivingClicks(at:)`: `NSWindow.windowNumber(at:belowWindowWithWindowNumber: 0)`(그 지점에서 마우스 다운을 받을 맨 위 창. `ignoresMouseEvents` 창과 alpha 가 약 0.05 미만인 창은 건너뛴다) → `CGWindowListCopyWindowInfo(.optionIncludingWindow)` 의 `kCGWindowOwnerPID` → `NSRunningApplication.bundleIdentifier`. 화면 기록 권한 없이 읽히는 키만 쓴다(창 이름 `kCGWindowName` 은 쓰지 않는다). 커서 위치나 창이 없으면 `.unknown`.
+3. 소유자가 FourGesture 자신이면 `nil`(맥락 유지). 설정 창, 열린 메뉴, 시트가 여기에 든다. 오버레이 패널 세 개는 마우스를 통과시키므로 2 에서 이미 건너뛰고 그 아래 앱을 고른다(`WindowOwnerTests`).
+4. Finder 가 아니면 `CursorApplication(bundleIdentifier:, isOverFinderScrollArea: false)` 를 바로 돌려준다. AX 를 부르지 않는다. 메뉴 막대는 앱 메뉴와 다른 앱의 상태 항목이 모두 Window Server 소유 창 하나라(27.2) bundle id 가 없어 `.unknown` 이다. FourGesture 자신의 상태 항목도 같을 것으로 보지만 앱을 띄우지 않아 직접 보지는 않았다. 따로 된 자기 창이라면 3 에 따라 `nil` 이다. v0.1.0 은 앱 메뉴 자리면 최전면 앱, 상태 항목 자리면 그 항목 앱이었다(12절 결정).
+5. Finder 면 커서 조회 큐에서 Finder 앱 요소(`AXUIElementCreateApplication`, 메시지 시간 제한 1초)로 `AXUIElementCopyElementAtPosition` → 찾은 요소에도 시간 제한 1초를 걸고 역할을 읽어 `AXScrollArea` 면 빈 영역. 시간 제한은 건 요소에만 적용된다(헤더). 권한이 없거나 실패하면 빈 영역 아님.
+
+자기 프로세스로는 AX 요청을 보내지 않는다. 시스템 전체 요소로 히트 테스트하면 커서가 자기 창 위일 때 HIServices 가 요청을 같은 프로세스 안에서 호출 스레드로 처리해, 메인 스레드 전용 SwiftUI 코드가 큐 스레드에서 돌고 Swift 6 격리 검사로 앱이 죽었다(v0.1.0, `docs/bug/settings-window-crash-2026-12-13.md`). 권한이 없어도 bundle id 는 알 수 있으므로 권한이 필요 없는 동작의 앱별 바인딩은 권한 없이도 적용된다(v0.1.0 은 `.unknown`). Finder 가 멈춰 AX 가 시간 제한까지 막혀도(히트 테스트와 역할 읽기가 각각 1초) MainActor 는 기다리지 않는다. 전역 `AXUIElementSetMessagingTimeout` 은 바꾸지 않는다.
 
 ### 3.2 순서 채널 소비 (MainActor)
 
@@ -241,7 +264,8 @@
 ## 7. 결정과 근거
 
 - 프레임 시계는 콜백 진입 `systemUptime`: 실기 확인 전에는 같은 시계를 보장하는 쪽이 안전하다. 탭 스레드·타이머와 같은 시계라 clamp 가 크게 개입하지 않는다.
-- 커서 앱 조회를 MainActor 가 아닌 전용 큐에서 한다: 멈춘 앱 위에서 AX 가 시간 제한까지 막혀도 소비 루프가 멈추지 않게 하려는 것이다. 결과 적용과 `configure` 요청은 MainActor 에서 한다.
+- 커서 앱 조회의 소유자 판정은 MainActor 에서, Finder 빈 영역 AX 조회만 전용 큐에서 한다. 창 서버 조회(약 0.3 ms)는 다른 앱의 응답과 무관하고 `NSWindow.windowNumber(at:)` 가 MainActor API 다. AX 는 멈춘 앱 위에서 시간 제한까지 막힐 수 있어 큐에 둔다. 큐로 넘기기 전에 자기 프로세스를 걸러, 큐에서는 다른 프로세스에만 묻는다(2026-12-13 충돌 수정). 결과 적용과 `configure` 요청은 MainActor 에서 한다.
+- 창 목록을 좌표로 훑지 않고 `windowNumber(at:)` 를 쓴다: 창 목록 맨 앞쪽에 마우스를 통과시키는 Dock 의 화면 크기 창(레이어 20)이 있어 훑기는 모든 지점을 Dock 으로 고른다. 창 목록에는 마우스 통과 여부가 없다(플랫폼 노트 i).
 - 스냅샷 기반 클릭 해석은 해석과 채널 yield 가 파이프라인 잠금 안에서 일어나야 하므로(아키텍처 2.4, 3절) `TouchPipeline.buttonDown` 에 두었다. 이벤트 탭은 `ClickDecision` 만 적용한다. 아키텍처 6절 표도 3단계에서 이에 맞게 고쳤다.
 - 커서 아래 앱은 터치 시작과 끝에 조회한다(3.1절). 조회를 MT 스레드에서 동기로 하면 첫 프레임부터 맞는 맥락을 쓸 수 있지만, AX 는 다른 프로세스와의 IPC 라 MT 콜백을 막을 수 있어 쓰지 않는다.
 - 기기는 인식이 꺼져 있어도 켜 둔다: `touchFrames()` 계약을 단순하게 지키고, MT 가 접촉 중에만 콜백해 비용이 없다.
@@ -271,7 +295,7 @@
 
 `GestureActionPerformer.perform` = `ActionPlanner.steps` 로 단계 목록을 만들고 → 단계가 없으면 끝 → 화면이 잠겨 있으면(`CGSessionCopyCurrentDictionary()` 의 `CGSSessionScreenIsLocked`) info 로그만 남기고 아무것도 하지 않음 → 손쉬운 사용이 필요한 단계가 있는데 권한이 없으면 `presentActionFailure(권한 문구)` 후 아무것도 하지 않음 → 단계를 차례로 실행, 실패(`ActionFailure`)는 `presentActionFailure`. 활성화 단계가 실패하면 나머지 단계를 실행하지 않는다(아래).
 
-대상 앱과 창: 트랙패드 제스처는 커서 아래 앱(`ApplicationContext.cursor`)과 커서 아래 창(`.underCursor`), 문자 제스처는 최전면 앱과 그 포커스 창(`.frontmost`)이다. 창 활성화(`activateWindowUnderCursor`: 창 `AXRaise` + 앱 `AXFrontmost = true`)는 트랙패드 제스처에만 붙고 항상 첫 단계다. 결과는 `Bool` 이다. 커서 아래 요소의 창을 찾아 `AXFrontmost` 설정이 성공하면 참, 창이 없거나 설정이 실패해도 그 요소의 프로세스가 이미 최전면 앱이면 참(키가 같은 앱에 간다), 그 밖에는 거짓이다. 거짓이면 키·Full Screen 키 대체·Press 제스처의 버튼 업을 포함한 나머지 단계를 실행하지 않는다. Dock·메뉴 막대 상태 항목·바탕화면 위에서 Quit 이나 Close Tab 이 최전면 앱에 가지 않게 하려는 것이다. 활성화 없이 키를 보내는 액션(Previous/Next Tab, Open Recently Closed Tab, New·Copy 등)은 그대로 최전면 앱이 받는다.
+대상 앱과 창: 트랙패드 제스처는 커서 아래 앱(`ApplicationContext.cursor`)과 커서 아래 창(`.underCursor`), 문자 제스처는 최전면 앱과 그 포커스 창(`.frontmost`)이다. 창 활성화(`activateWindowUnderCursor`: 창 `AXRaise` + 앱 `AXFrontmost = true`)는 트랙패드 제스처에만 붙고 항상 첫 단계다. 결과는 `Bool` 이다. 커서 아래 요소의 창을 찾아 `AXFrontmost` 설정이 성공하면 참, 창이 없거나 설정이 실패해도 그 요소의 프로세스가 이미 최전면 앱이면 참(키가 같은 앱에 간다), 그 밖에는 거짓이다. 거짓이면 키·Full Screen 키 대체·Press 제스처의 버튼 업을 포함한 나머지 단계를 실행하지 않는다. Dock·메뉴 막대 상태 항목·바탕화면 위에서 Quit 이나 Close Tab 이 최전면 앱에 가지 않게 하려는 것이다. 2026-12-13 부터는 메뉴 막대 전체(앱 메뉴 자리 포함)에서 거짓이다(10절, 12절). 활성화 없이 키를 보내는 액션(Previous/Next Tab, Open Recently Closed Tab, New·Copy 등)은 그대로 최전면 앱이 받는다.
 
 | 액션 | 단계 (트랙패드 제스처, 일반 앱) |
 | --- | --- |
@@ -306,9 +330,9 @@
 
 ## 10. 창 조작 (시스템 2)
 
-AX 호출은 모두 MainActor 에서 한다(아키텍처 3절). 직접 만든 앱·창 요소에는 `AXUIElementSetMessagingTimeout(1초)` 를 건다. 시스템 전체 요소의 기본 시간 제한은 바꾸지 않는다(다른 요소의 기본값까지 바뀌므로).
+AX 호출은 모두 MainActor 에서 한다(아키텍처 3절). 직접 만든 앱·창 요소에는 `AXUIElementSetMessagingTimeout(1초)` 를 건다. 시스템 전체 요소는 쓰지 않는다.
 
-- 커서 아래 창: 시스템 전체 요소로 `AXUIElementCopyElementAtPosition` → 자기 프로세스면 무시 → 역할이 `AXWindow` 면 그것, 아니면 `AXWindow` 속성.
+- 커서 아래 창: `WindowOwner.ofWindowReceivingClicks(at:)`(3.1절) → 소유자가 자기 프로세스거나 없으면 무시 → 그 앱 요소로 `AXUIElementCopyElementAtPosition`(1초) → 역할이 `AXWindow` 면 그것, 아니면 `AXWindow` 속성. 커서가 자기 설정 창 위면 창 액션과 활성화가 붙은 키 액션은 아무것도 하지 않는다(v0.1.0 과 같음). 메뉴 막대 위에서는 소유자가 Window Server 라 히트 테스트가 바로 실패하고(`kAXErrorCannotComplete`) 활성화가 붙은 키 액션을 생략한다(v0.1.0 은 앱 메뉴 자리에서 최전면 앱에 키를 보냈다. 12절). v0.1.0 은 시스템 전체 요소로 물어 메인 스레드에서 자기 SwiftUI 접근성 갱신을 동기로 다시 불렀고, 기본 시간 제한(약 6초)까지 막힐 수 있었다. 시스템 전체 요소와 "창 소유자 → 앱 요소" 의 결과가 같음은 화면 격자 79개 지점에서 확인했다(플랫폼 노트 i).
 - 쓰기 전에 `AXUIElementIsAttributeSettable` 로 확인한다. 프레임 설정은 크기 → 위치 → 크기 순서다(플랫폼 노트 d2).
 - 좌표: AX 와 `CGEvent.location` 은 주 화면 왼쪽 위 원점, AppKit 은 주 화면 왼쪽 아래 원점이다. `displayRect(fromAppKitRect:)` 는 `y = 주화면높이 - maxY`, 표시기 위치는 `y = 주화면높이 - y` 로 바꾼다.
 
@@ -343,3 +367,4 @@ Move / Resize(사양 5.1, `WindowManipulator`)
 - 스크립트는 `Process` 를 전역 큐에서 실행하고 stderr 를 끝까지 읽은 뒤 기다린다(파이프 버퍼가 차서 멈추지 않게). MainActor 는 기다리지 않는다.
 - `GestureActionPerforming.perform` 에 `options: ActionOptions` 를 더했다. Scroll to Top/Bottom 이 설정을 알아야 하고, 런타임이 설정을 이미 가지고 있다. 이 프로토콜은 `Sources/Core/System` 내부 경계라 동결 계약이 아니다.
 - 시스템 1 의 대역 `StubSystemEffects` 와 `SystemEffects.stubbed()` 는 쓰이지 않게 되어 지웠다.
+- 메뉴 막대 위는 커서 앱 `.unknown`, 활성화 실패로 처리한다(2026-12-13). 27.2 의 메뉴 막대는 앱 메뉴와 모든 상태 항목이 Window Server 소유 창 하나라 창 서버로는 어느 앱 자리인지 모른다. 최전면 앱으로 보면 다른 앱 상태 항목 위에서 Quit·Close Tab 이 최전면 앱에 가고, 시스템 전체 요소로 물으면 FourGesture 상태 항목 위에서 자기 프로세스로 들어간다. 그래서 앱 메뉴 자리에서 키를 보내지 않는 손실을 받아들였다.

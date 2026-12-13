@@ -5,7 +5,7 @@ FourGesture 구현자가 근거로 삼는 플랫폼 사실이다. 항목마다 �
 - 검증일: 2026-12-12
 - 검증 환경: macOS 27.2 (빌드 26B123), Xcode 27.2 (SDK `MacOSX27.2.sdk`, 26 전용 SDK 는 설치되어 있지 않음), Swift 6.4.2, Apple Silicon MacBook Pro, 내장 Force Touch 트랙패드 1개, 외부 USB 키보드·포인팅 장치 연결
 - macOS 26 실기는 없다. 26 관련 결론은 `-target arm64-apple-macos26.0` 컴파일과 API 가용성 표기로만 확인했다.
-- 프로브: `docs/utils/probe-multitouch.swift` (실행 방법은 맨 아래)
+- 프로브: `docs/utils/probe-multitouch.swift`, `docs/utils/probe-cursor-window.swift`(i절, 2026-12-13) (실행 방법은 맨 아래)
 
 ## 핵심 결론
 
@@ -17,6 +17,7 @@ FourGesture 구현자가 근거로 삼는 플랫폼 사실이다. 항목마다 �
 6. 시스템 제스처는 앱이 억제할 수 없다고 보고 설계한다. 사용자 설정을 읽어 충돌을 경고하는 쪽이 현실적이다. 설정은 `CFPreferences` 와 IORegistry 양쪽에서 권한 없이 읽힌다.
 7. Private framework 로드, 이벤트 탭, AX 에 entitlement 는 필요 없다. App Sandbox 는 쓰지 않는다. 공증은 App Review 가 아니다.
 8. 활성 이벤트 탭이 살아 있는 동안 손쉬운 사용 권한을 끄면 시스템 입력 전체가 멈춘다는 보고가 있다(Sequoia, Tahoe, 그리고 포럼에 "Golden Gate" 로 표기된 버전). 권한 상실을 감지하면 탭부터 끄는 처리가 필수다.
+9. (2026-12-13 추가) 자기 프로세스로 가는 AX 요청은 호출 스레드에서 AppKit·SwiftUI 접근성 코드를 실행한다. 커서 아래 앱은 `NSWindow.windowNumber(at:)`(마우스를 통과시키는 창을 건너뜀)와 창 목록의 소유 pid 로 정하고, 다른 프로세스의 앱 요소에만 AX 를 묻는다(i절).
 
 ---
 
@@ -463,6 +464,49 @@ MT 프레임과 클릭 이벤트의 도착 순서와 간격은 미검증이다. 
 
 ---
 
+## i. 커서 아래 창과 AX 히트 테스트 (2026-12-13, 27.2)
+
+설정 창 충돌(`docs/bug/settings-window-crash-2026-12-13.md`)을 고치며 스크래치 실행 파일로 확인했다. 실행 주체는 손쉬운 사용 권한이 있는 터미널이다. 다시 확인하는 방법은 아래 "프로브 실행 방법" 의 `probe-cursor-window.swift`.
+
+사실
+- 자기 프로세스로 가는 AX 요청은 같은 프로세스 안에서 호출 스레드로 처리된다. 시스템 전체 요소로 자기 창 위 지점을 히트 테스트하면, 백그라운드 큐에서 부를 때 자기 뷰의 `accessibilityHitTest(_:)` 가 메인이 아닌 스레드에서 불렸다. 충돌 보고서의 프레임(`_AXXMIGCopyElementAtPosition` → AppKit `CopyElementAtPosition` → `-[NSApplication accessibilityHitTest:]`)과 같다. 메인 스레드에서 부르면 메인 스레드에서 불렸고 죽지 않았다.
+- 권한이 없을 때도 자기 프로세스 요청이 같은 방식으로 처리되는지는 확인하지 않았다(권한 없는 실행 주체에서 AX 를 부르면 손쉬운 사용 목록에 항목이 생길 수 있어서, b1).
+- `NSWindow.windowNumber(at:belowWindowWithWindowNumber: 0)`(헤더: "the frontmost window that would be hit by a mouseDown") 는 `ignoresMouseEvents = true` 창을 건너뛴다. alpha 가 0.05 이상인 창은 잡고 0.02 이하인 창은 건너뛰었다. 좌표는 AppKit 전역 좌표(주 화면 왼쪽 아래 원점)다. 이 API 는 Swift 에서 MainActor 다(`NSWindow`).
+- 새로 `orderFrontRegardless` 한 창은 같은 run loop 차례 안에서는 `windowNumber(at:)` 에 보이지 않는다. 다음 차례 이후(실험에서 50 ms 안)에 보인다.
+- `CGWindowListCopyWindowInfo(.optionOnScreenOnly)` 는 앞에서 뒤 순서다. `kCGWindowBounds` 는 주 화면 왼쪽 위 원점 좌표다. 맨 앞쪽에 Dock 소유의 화면 크기 창(레이어 20, alpha 1)이 있는데 마우스를 통과시킨다. 창 목록에는 마우스 통과 여부가 없으므로, 목록을 좌표로 훑으면 모든 지점이 Dock 으로 나온다.
+- 주 메뉴 막대는 앱 메뉴와 모든 상태 항목을 합쳐 Window Server(앱 아님, `NSRunningApplication` 없음) 소유의 레이어 24(`CGWindowLevelForKey(.mainMenuWindow)`) 창 하나다. 레이어 25(상태 표시줄) 창은 화면에 하나도 없었다. 시스템 전체 요소 히트 테스트는 메뉴 막대 오른쪽 절반을 40pt 간격으로 훑었을 때 앱 메뉴·빈 자리에서는 최전면 앱의 `AXMenuBar`·`AXMenuBarItem`, 상태 항목 자리에서는 그 항목 앱의 요소(최전면 앱 말고 pid 9가지)를 돌려주었다. 최전면 앱의 앱 요소로 물으면 모든 자리에서 그 앱의 `AXMenuBar` 가 나와 상태 항목을 가리지 못한다. Window Server pid 의 앱 요소로 물으면 `kAXErrorCannotComplete`(-25204)가 12 ms 안에 나온다.
+- 앱 요소(`AXUIElementCreateApplication(pid)`) 히트 테스트는 그 앱의 창만 본다. 그 앱 창 위를 자기 창이 덮고 있어도 그 앱의 요소를 돌려주었다. 백그라운드 큐에서 불러도 다른 프로세스로만 간다.
+- 화면을 10 x 8 로 나눈 80개 지점(메뉴 막대는 들지 않음) 중 자기 창이 아닌 79개에서 "시스템 전체 요소 히트 테스트" 와 "`windowNumber(at:)` 소유자 → 그 앱 요소 히트 테스트" 의 pid 와 역할이 모두 같았다. 다른 것은 위 메뉴 막대뿐이다.
+- 화면 기록 권한이 없는 테스트 호스트에서 다른 프로세스 창 15개 모두 `kCGWindowOwnerPID`·`kCGWindowLayer`·`kCGWindowOwnerName` 이 있었고 `kCGWindowName` 은 2개에만 있었다. 그 시간의 `tccd` 로그에 서비스 요청 기록이 없었다(기본·info 수준으로 남은 로그만 봤다).
+- 비용: `windowNumber(at:)` + 창 하나의 `CGWindowListCopyWindowInfo` + `NSRunningApplication(processIdentifier:)` 가 1회 약 0.3 ms.
+
+구현 권장안(적용됨, `system-design.md` 3.1·10·12절)
+- 자기 프로세스로 AX 요청을 보내지 않는다. 시스템 전체 요소 대신 `windowNumber(at:)` → 창 소유자 → 자기 프로세스면 멈춤 → 다른 프로세스의 앱 요소로 묻는다.
+- 메뉴 막대(Window Server 소유)는 어느 앱 자리인지 모르는 곳으로 다룬다. 최전면 앱으로 보면 다른 앱 상태 항목까지 최전면 앱이 된다.
+
+## j. 설정 창의 파일 패널·대화상자를 테스트 호스트에서 다루기 (2026-12-13, 27.2)
+
+프리셋 패널을 실제 설정 창으로 확인하며(`docs/memory/ui-design.md` 8절의 `SettingsWindowPresetPanelTests`) 스크래치 앱(bundle id 가 다른 것)과 테스트 호스트로 확인했다. 합성 입력 post 없이 자기 프로세스 객체만 다룬다.
+
+패널과 대화상자
+- SwiftUI `fileImporter`·`fileExporter`·`confirmationDialog`·`alert` 는 그 뷰가 든 창에 시트로 붙는다(`NSWindow.attachedSheet`). 확인 대화상자와 알림은 `_NSAlertPanel` 시트이고 제목·문단은 `NSTextField`, 버튼은 `NSButton` 이다(취소 버튼의 key equivalent 는 Esc).
+- 파일 패널은 비샌드박스 앱에서도 원격 패널이다. 객체는 프로세스 안의 `NSOpenPanel`·`NSSavePanel` 이지만 화면은 `com.apple.appkit.xpc.openAndSavePanelService` 의 원격 뷰다. `cancel(_:)` 은 동작하고 `ok(_:)` 는 `NSGenericException`("-[NSSavePanel ok:] : not implemented")을 던진다(열기 패널도 같다). 그래서 프로그램으로 "저장"·"열기" 를 누를 수 없다. 이 예외는 Swift 에서 잡히지 않고 실행 중인 Task 를 끝내므로 테스트에서 `ok(_:)` 를 부르지 않는다.
+- 표시 뒤 `directoryURL` 을 바꿔도 원격 패널의 `url` 은 따라 바뀌지 않는다(헤더: "Can only be set during the configuration phase").
+- 시작 폴더는 앱 도메인(persistent)의 `NSOSPLastRootDirectory` 를 따른다. 경로 문자열과 북마크 데이터 모두 원격·로컬 패널에서 동작했다. 인자 도메인(volatile)과 `NSNavLastRootDirectory` 는 무시됐다. 값이 없으면 `~/Documents` 다. 패널을 닫으면 이 키(원격은 북마크 데이터, 로컬은 경로 문자열)와 `NSNavPanelExpandedSizeForOpenMode` 를 앱 도메인에 쓴다. 테스트 호스트는 실제 앱과 bundle id 가 같아 사용자 앱의 도메인에 쓰게 되므로, 테스트는 이 키들을 미리 저장해 두었다 되돌린다.
+- 인자 도메인 `NSUseRemoteSavePanel = NO` 를 프로세스가 패널을 처음 만들기 전에 두면 열기 패널만 로컬 패널(`NSLocalOpenPanel`, `NSOpenPanel` 의 하위 클래스가 아님)이 된다. 저장 패널은 계속 원격이고, 패널을 한 번 만든 뒤에는 바꿔도 소용없다. 로컬 열기 패널은 파일을 고를 수 있지만(`directoryURL` 에 파일 URL 을 주면 선택되고 `url` 은 파일 참조 URL `/.file/id=…` 로 돌아오며, "열기" 버튼은 꺼진 채라 `ok(_:)` 를 보내야 한다) 테스트 프로세스 안에서 사이드바를 읽다 iCloud Drive(`~/Library/Mobile Documents`) 접근이 거부되었고, 처음 뜨는 데 10초 넘게 걸린 적이 있으며, 같은 테스트의 두 번째 파일 선택이 자주 실패했다. 그래서 저장소 테스트에는 쓰지 않는다.
+- 제목 막대가 있는 창은 화면 밖에 두어도 표시할 때와 시트를 붙일 때 화면 안으로 옮겨진다. 테스트는 창과 시트의 alpha 를 0 으로 둔다(시트는 찾은 직후라 아주 잠깐 보일 수 있다).
+
+SwiftUI 컨트롤 누르기
+- 프로세스 안에서 `NSHostingView.accessibilityChildren()` 을 불러도 SwiftUI 노드가 없다. 외부 접근성 클라이언트가 붙어 있거나 `NSApp` 의 `AXEnhancedUserInterface` 가 켜져야 노드(`AccessibilityNode`)가 생긴다. 테스트는 KVC 키 `accessibilityEnhancedUserInterface` 로 자기 프로세스에서만 켰다 끈다. 노드는 `NSAccessibilityProtocol` 을 따르지 않아 역할·레이블·값·자식은 KVC 로 읽고, `accessibilityPerformPress` 는 동적 호출로 부른다. 이것으로 SwiftUI 버튼 동작이 실행된다. 뷰에 직접 보낸 `mouseDown`·`mouseUp` 은 버튼을 누르지 못했다. 기본 스타일 SwiftUI 버튼은 `NSButton` 이 아니다.
+- `Menu`(`.borderlessButton`)는 `NSPopUpButton` 하위 클래스이고 `Picker` 는 SwiftUI 자체 팝업(역할 `AXPopUpButton`)이다. press 하면 메뉴가 조금 뒤에 열리며 `NSMenu.didBeginTrackingNotification` 이 온다. 그 알림 안에서 `performActionForItem(at:)` 으로 항목을 고를 수 있다. 같은 알림 안에서 `cancelTracking()` 을 부르면 추적 세션이 덜 끝나, 다음 메뉴가 열리지 않거나 run loop 가 그 메뉴 추적 안에서 계속 돌아 테스트가 멈춘다. 다음 차례(MainActor Task)에 부르면 매번 닫혔다(연속 5회).
+
+저장 이름의 확장자
+- 헤더(`NSSavePanel.allowedContentTypes`): "If no extension is given by the user, the first preferred extension from the array will be used as the extension for the save panel."
+- SwiftUI `fileExporter(contentTypes: [.json], defaultFilename: "FourGesture 프리셋")` 가 만든 저장 패널은 `allowedContentTypes = [public.json]`, `allowsOtherFileTypes = true`, `isExtensionHidden = false`, `canSelectHiddenExtension = false`, prompt·title "내보내기", 이름 칸 레이블 "다음으로 내보내기:" 였다.
+- 스크래치 앱에서 SwiftUI 가 로컬 저장 패널을 쓰게 했을 때(실험 전용으로 `NSSavePanel` 할당을 비공개 클래스 `NSLocalSavePanel` 로 바꿈) 이름 칸이 "FourGesture 프리셋.json" 이 되었고, `ok(_:)` 뒤 SwiftUI 가 "FourGesture 프리셋.json" 을 썼으며, 그 파일을 `fileImporter` 로 고르자 확인 대화상자가 떴다. 같은 설정을 직접 준 원격 패널은 표시 뒤 `url` 이 "FourGesture 프리셋.json" 으로 바뀌었다. SwiftUI 가 띄운 원격 패널은 `url` 을 끝내 갱신하지 않아(처음 계산한 확장자 없는 값 그대로), 실제 원격 패널에서 "저장" 을 눌렀을 때의 이름은 확인하지 못했다.
+
+---
+
 ## 프로브 실행 방법
 
 `docs/utils/probe-multitouch.swift` 는 읽기 전용 프로브다. 이벤트를 post 하지 않고 이벤트 탭도 만들지 않는다.
@@ -478,6 +522,18 @@ swiftc -swift-version 6 -O -o "${TMPDIR:-/tmp}/probe-multitouch" docs/utils/prob
 - 캡처하는 동안 트랙패드에 손가락 1~3개를 올리고 움직여야 프레임이 기록된다. 결과의 `firstNonEmptyFrame` 에 스레드 이름, 디코드한 필드, 첫 레코드 96바이트 hex 가 나온다. `recordFieldMismatch` 는 레코드의 frame·timestamp 가 콜백 인자와 다른 프레임 수이며 0 이어야 레이아웃이 맞다.
 - `--permissions` 는 권한 조회를 추가한다. 권한이 없는 실행 주체에서 이 조회를 하면 손쉬운 사용 목록에 꺼진 항목이 생길 수 있다(b1). 터미널에서 실행하면 결과는 터미널 앱의 권한이다.
 - `mainRunLoopHadNoSources=false` 는 메인 런루프에 소스가 있었다는 뜻일 뿐이다. 콜백 스레드는 `firstNonEmptyFrame` 의 스레드 정보로 판단한다.
+
+`docs/utils/probe-cursor-window.swift` 는 i절의 커서 아래 창 프로브다. 화면 왼쪽 아래(Dock 위)에 작은 창과 마우스를 통과시키는 반투명 빨간 패널을 1초 안쪽 동안 띄운다. 이벤트를 post 하지 않고 커서를 옮기지 않으며 다른 앱에는 읽기만 한다.
+
+```sh
+swiftc -swift-version 6 -parse-as-library -o "${TMPDIR:-/tmp}/probe-cursor-window" docs/utils/probe-cursor-window.swift
+"${TMPDIR:-/tmp}/probe-cursor-window" windows
+"${TMPDIR:-/tmp}/probe-cursor-window" in-process
+"${TMPDIR:-/tmp}/probe-cursor-window" compare
+```
+
+- `windows`: 권한 없이 동작한다. 기대: "window only" 와 "window under overlay" 가 같은 자기 창, "overlay only" 는 그 아래 다른 앱 창.
+- `in-process`, `compare`: 손쉬운 사용 권한이 있는 터미널에서 실행한다. 권한 없는 실행 주체에서 부르면 손쉬운 사용 목록에 항목이 생길 수 있다(b1). `in-process` 기대: 메인 스레드 줄은 `true`, 백그라운드 큐 줄은 `false`(자기 프로세스 요청이 호출 스레드에서 처리됨). `compare` 기대: `differing=0`, `menu bar` 줄의 창 소유자는 Window Server 하나이고 시스템 전체 요소의 pid 는 여러 개(상태 항목 앱들).
 
 ## 미검증 사항
 
@@ -500,11 +556,12 @@ swiftc -swift-version 6 -O -o "${TMPDIR:-/tmp}/probe-multitouch" docs/utils/prob
 ## 이 검증이 남긴 시스템 상태
 
 - 스크래치 디렉터리의 `MTProbe.app`(bundle id `com.bhs.fourgesture.mtprobe`)을 실행한 결과 `tccd` 가 이 ID 의 손쉬운 사용 항목을 `Modify` 했다. 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용 목록에 꺼진 "MTProbe" 항목이 남아 있을 수 있다. 권한은 부여되지 않았다. 지우려면 사용자가 그 목록에서 항목을 제거하거나 `tccutil reset Accessibility com.bhs.fourgesture.mtprobe` 를 직접 실행한다.
+- 2026-12-13 프리셋 패널 확인(j절): 스크래치 앱 `com.example.panelprobe`, `…panelprobe2`·`3`·`4` 의 설정 파일이 `~/Library/Preferences` 에 남았다(앞의 것에 패널 상태 키 2개, 나머지는 빈 파일). 앱 도메인 `com.bhs.fourgesture` 에는 개발 중 멈춘 테스트 실행이 남긴 `NSNavPanelExpandedSizeForOpenMode`(열기 패널 크기) 하나가 있다. 그 이후 테스트는 실행 전후 도메인이 같았다. FourGesture 는 `UserDefaults` 에 자기 값을 쓰지 않으므로 이 도메인에는 AppKit 의 화면 상태만 있다. 첫 실행 전 도메인 내용은 기록하지 않았다(첫 실행 직후 비어 있었다).
 
 ## 출처
 
 - Apple 개발자 문서: [Notarizing macOS software before distribution](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution), [Disable Library Validation Entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.disable-library-validation), [Hardened Runtime](https://developer.apple.com/documentation/security/hardened-runtime)
 - Apple 개발자 포럼: [System input becomes unresponsive when Accessibility permission is revoked while a CGEventTap is active](https://developer.apple.com/forums/thread/844416) (본문 확인). [How to make app appear in Input Monitoring permissions list](https://developer.apple.com/forums/thread/828052) 는 요청 제한(HTTP 429)으로 본문을 열지 못했고 웹 검색 요약으로만 확인했다.
 - MIT 라이선스 공개 선언: [Kyome22/OpenMultitouchSupport](https://github.com/Kyome22/OpenMultitouchSupport) `OpenMTInternal.h`, `OpenMTManager.m`; [mhuusko5/M5MultitouchSupport](https://github.com/mhuusko5/M5MultitouchSupport) `M5MTDefinesInternal.h`, `M5MultitouchManager.m`. 선언 대조용으로만 읽었고 코드는 옮기지 않았다. GPL-3.0 인 MiddleClick 은 읽지 않았다.
-- SDK 헤더: `CoreGraphics/CGEvent.h`, `CGEventTypes.h`, `HIServices/AXUIElement.h`, `AXAttributeConstants.h`, `IOKit/hidsystem/ev_keymap.h`, `IOLLEvent.h`, `HIToolbox/Events.h`, `AppKit/NSEvent.h`, `ServiceManagement/SMAppService.h`
+- SDK 헤더: `CoreGraphics/CGEvent.h`, `CGEventTypes.h`, `CGWindow.h`, `AppKit/NSWindow.h`(`windowNumberAtPoint:belowWindowWithWindowNumber:`), `HIServices/AXUIElement.h`, `AXAttributeConstants.h`, `IOKit/hidsystem/ev_keymap.h`, `IOLLEvent.h`, `HIToolbox/Events.h`, `AppKit/NSEvent.h`, `ServiceManagement/SMAppService.h`
 - 런타임 바이너리 분석: `dyld_info` 로 `MultitouchSupport`, `Mission Control.app`, `Apps.app`

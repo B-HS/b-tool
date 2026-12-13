@@ -1,6 +1,6 @@
 # FourGesture 아키텍처와 모듈 계약
 
-작성일 2026-12-12. 같은 날 계약 검토 결과, 3단계 통합(개정 3), 3단계 리뷰 수정(개정 4)을, 2026-12-13 에 기본 바인딩 제거와 프리셋(개정 5)을 반영했다(이력은 9.1 절). 2단계(엔진, 시스템, UI, 배포 병렬 구현) 동안 이 문서의 계약은 동결되었고, 7절과 8절의 병렬 작업·동결 규칙은 2단계 한정이다. 근거 문서는 `docs/memory/jitouch-trackpad-spec.md`(이하 사양)와 `docs/memory/platform-notes.md`(이하 플랫폼 노트)다.
+작성일 2026-12-12. 같은 날 계약 검토 결과, 3단계 통합(개정 3), 3단계 리뷰 수정(개정 4)을, 2026-12-13 에 기본 바인딩 제거와 프리셋(개정 5), 설정 창 충돌 수정(개정 6)을 반영했다(이력은 9.1 절). 2단계(엔진, 시스템, UI, 배포 병렬 구현) 동안 이 문서의 계약은 동결되었고, 7절과 8절의 병렬 작업·동결 규칙은 2단계 한정이다. 근거 문서는 `docs/memory/jitouch-trackpad-spec.md`(이하 사양)와 `docs/memory/platform-notes.md`(이하 플랫폼 노트)다.
 
 ## 1. 모듈 구조와 의존 방향
 
@@ -195,7 +195,7 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
 | MT 기기별 전용 스레드 | 원시 레코드를 `TouchFrame` 으로 복사 → 파이프라인 `Mutex` 안에서 timestamp clamp, `process`, 결과를 순서 채널에 yield |
 | 이벤트 탭 전용 스레드 | 같은 `Mutex` 안에서 timestamp clamp, `buttonDown`/`buttonUp`/`assessScroll`, 스냅샷으로 클릭 액션 해석, 결과를 순서 채널에 yield → 그 자리에서 통과·억제·변환 결정. MainActor 를 기다리지 않고 AX 를 조회하지 않는다 |
 | 시스템 타이머(직렬 큐) | `nextDeadline` 에 맞춰 `Mutex` 안에서 `advance(to: 그 순간의 systemUptime)`. 결과를 순서 채널에 yield. 판정이 아직 남아 있으면(타이머가 일찍 울림) 다시 건다 |
-| MainActor | 순서 채널의 단일 소비 루프: 액션 실행, AX 창 조작, 오버레이. 그 밖에 설정 저장, 커서 아래 앱 조회 요청(조회 자체는 전용 큐)과 `configure` 요청, `cancelWindowManipulation`·`reset` 호출 |
+| MainActor | 순서 채널의 단일 소비 루프: 액션 실행, AX 창 조작, 오버레이. 그 밖에 설정 저장, 커서 아래 앱 조회(창 서버로 소유자 판정. Finder 빈 영역 AX 조회만 전용 큐)와 `configure` 요청, `cancelWindowManipulation`·`reset` 호출 |
 
 - 파이프라인(`final class ...: Sendable`, 저장 속성은 `let` + `Mutex`/`Atomic`)은 앱 수명 동안 살아 있다. refcon 은 이 객체를 가리킨다(플랫폼 노트 a7, f).
 - Mutex 가 보호하는 상태: 인식기(`any GestureRecognizer`), 마지막으로 넘긴 timestamp, 설정 스냅샷(`GestureSettings`), 마지막 `configure` 때의 커서 아래·최전면 bundle id, 순서 채널의 continuation. 인식기는 Sendable 값이라 `Mutex` 에 넣는다. GestureCore 의 모든 공개 타입은 Sendable 값 타입이다.
@@ -203,6 +203,7 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
 - 방어 규칙(시스템): 짝 규칙(2.3)을 믿되, `.began` 없이 온 중간·종료 이벤트와 중복 종료 이벤트는 무시한다.
 - 접촉 수를 `Atomic<Int>` 에 따로 둘 경우(상태 표시, `framesNotReceived` 판정 등) 2.1 절의 손가락 수 규칙을 쓴다. 클릭 판정에는 쓰지 않는다. 클릭 판정은 `buttonDown` 결과만 쓴다.
 - `@unchecked Sendable`, `DispatchQueue.main.sync`, 콜백 스레드의 `MainActor.assumeIsolated` 는 쓰지 않는다.
+- FourGesture 자신의 프로세스로 가는 AX 요청을 만들지 않는다. 시스템 전체 요소로 히트 테스트하지 않고, 창 서버로 소유자를 정한 뒤 다른 프로세스의 앱 요소에만 묻는다. 자기 프로세스로 가는 요청은 호출 스레드에서 AppKit·SwiftUI 를 실행해 메인 밖에서는 앱이 죽는다(`docs/bug/settings-window-crash-2026-12-13.md`).
 
 ## 4. 이벤트 흐름
 
@@ -409,6 +410,7 @@ xcodebuild -project FourGesture.xcodeproj -scheme FourGesture -configuration Deb
 
 | 개정 | 날짜 | 내용 |
 | --- | --- | --- |
+| 6 | 2026-12-13 | 설정 창 충돌 수정: 커서 아래 앱·창은 창 서버로 소유자를 먼저 정하고 자기 프로세스에는 AX 를 묻지 않는다(3절 규칙 추가). 계약 변경 없음(`CursorApplicationLocating` 그대로) |
 | 5 | 2026-12-13 | 사용자 결정: 기본 바인딩 제거(`DefaultBindings.swift` 삭제, 새 설정의 바인딩 표는 빈 표), 바인딩 프리셋 `GestureBindingPreset`(형식 표시·버전, 관대한 디코드와 버린 항목 수, `GestureSettings.bindingPreset`), `GestureBindingTable.allBindings` 추가. 탭별 기본값 복원은 인식 탭만 남기고 제스처·문자 탭은 "모두 지우기". 리뷰 수정: 바인딩 표 디코드가 같은 bundle id 의 앱 항목을 첫 항목만 남긴다 |
 | 4 | 2026-12-12 | 3단계 리뷰 수정(`docs/bug/review-2026-12-12.md`): 커서 아래 창 활성화 실패 시 액션 생략, 화면 잠금 중 액션 생략, 이벤트 탭 설치 조건(권한 + 인식 켜짐 + 트랙패드)과 MainActor 밖 권한 감시, 3손가락 드래그 겹침 확대, 쓰이지 않던 `InertGestureRecognizer`·`GestureRecognizerConfiguration.disabled` 삭제 |
 | 3 | 2026-12-12 | 3단계 통합: 앱이 GestureEngine 을 링크하고 `TrackpadGestureRecognizer` 를 쓴다(대역 인식기 삭제). 계약 문구 정정 6건(`assessScroll` 은 기한 정산·최신 timestamp 와 무관, `ClickAssessment.events` 는 disposition 과 무관하게 순서 채널로, 사용 불가 문자는 `.ended(x)` 만, 한 손가락 그리기 `.began` 뒤 같은 호출의 `.extended`, One-Fix 탭 클릭 억제는 왼쪽 버튼만, 모든 기기의 빈 프레임 전달과 기기 목록 재생성 때 `reset()`). 동작 변경 3건(대기 중 손가락 0개면 창 이동 대기 모드 버림, 세 손가락 스크롤 억제는 연속 스크롤만, 엄지와 세 손가락 오므리기·펼치기 충돌 안내). 커서 아래 앱을 터치 끝에도 조회. 1절 의존 방향, 6절 표 정정. 7·8절은 2단계 한정 |

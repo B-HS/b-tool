@@ -150,20 +150,12 @@ final class AccessibilityWindowController: WindowControlling, ManipulatedWindowA
 
     private func elementUnderCursor() -> AccessibilityElement? {
         let location = cursorLocation
-        var hitElement: AXUIElement?
-        guard AXUIElementCopyElementAtPosition(
-            AXUIElementCreateSystemWide(),
-            Float(location.x),
-            Float(location.y),
-            &hitElement
-        ) == .success, let hitElement else {
+        guard let owner = WindowOwner.ofWindowReceivingClicks(at: location),
+              owner.processIdentifier != ownProcessIdentifier
+        else {
             return nil
         }
-        let element = AccessibilityElement(hitElement)
-        guard let processIdentifier = element.processIdentifier, processIdentifier != ownProcessIdentifier else {
-            return nil
-        }
-        return element
+        return AccessibilityElement(AXUIElementCreateApplication(owner.processIdentifier)).element(at: location)
     }
 
     private static func window(containing element: AccessibilityElement) -> AccessibilityElement? {
@@ -244,6 +236,16 @@ private struct AccessibilityElement: Hashable {
     func value(_ attribute: String) -> CFTypeRef? {
         var value: CFTypeRef?
         return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success ? value : nil
+    }
+
+    func element(at location: CGPoint) -> AccessibilityElement? {
+        var hitElement: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(element, Float(location.x), Float(location.y), &hitElement) == .success,
+              let hitElement
+        else {
+            return nil
+        }
+        return AccessibilityElement(hitElement)
     }
 
     func child(_ attribute: String) -> AccessibilityElement? {
