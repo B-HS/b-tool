@@ -59,8 +59,9 @@
 - 가져오기: `fileImporter`(열기 패널, `.json`) → `BindingPresetFile.read(from:)` 가 최대 4 MiB + 1 바이트만 읽어 넘으면 `.tooLarge`, 파일을 열거나 읽지 못하면 `.unreadable`, 디코드 오류는 `.notAPreset`·`.newerFormatVersion` 으로 돌려준다. 성공하면 `BindingPresetImport`(프리셋, 버린 항목 수)를 확인 대화상자에 보인다.
 - 확인 대화상자 "프리셋을 가져올까요?": 지금 지정한 동작이 모두 바뀌고 다른 설정은 그대로라는 문단, 트랙패드 지정 수·문자 지정 수(모든 앱과 앱별 바인딩 합)·앱별 항목 수, 버린 항목이 있으면 그 수, 사용자 동작(키보드 단축키, 앱 실행, 파일 열기, 웹사이트 열기. `GestureAction.isCustom`)이 있으면 그 수와 "파일 열기는 스크립트도 실행할 수 있으니 믿을 수 있는 곳에서 받은 프리셋만 가져오세요" 경고. "가져오기"(destructive)를 누르면 `model.settings.bindingPreset = preset` 으로 대입한다. 일반 설정 변경과 같은 setter 라 저장과 런타임 적용이 함께 일어난다.
 - 실패 알림은 `BindingPresetFailure`(`LocalizedError`)의 `errorDescription`(제목)과 `failureReason`(이유)을 쓴다. 실패하면 바인딩을 바꾸지 않는다.
-- 패널 modifier 는 각 버튼에 따로 붙인다(가져오기 버튼에 `fileImporter` 와 확인 대화상자, 내보내기 버튼에 `fileExporter`, 바깥 `HStack` 에 실패 알림). 같은 화면의 `BindingTableEditor` 도 `fileImporter` 를 쓰므로 같은 뷰에 같은 종류의 표시 modifier 가 겹치지 않게 했다. 실제 패널 표시는 `ui-manual-checks.md` 에서 확인한다.
-- 테스트: 파일 읽기·크기 상한·실패 분류·개수·문단 구성은 `BindingPresetTests`, 저장·적용 경로는 `AppModelTests.testImportedPresetReplacesOnlyTheBindingsAndIsSavedAndApplied`, 형식과 관대한 디코드는 GestureCore 의 `GestureBindingPresetTests`.
+- 패널 modifier 는 각 버튼에 따로 붙인다(가져오기 버튼에 `fileImporter` 와 확인 대화상자, 내보내기 버튼에 `fileExporter`, 바깥 `HStack` 에 실패 알림). 같은 화면의 `BindingTableEditor` 도 `fileImporter` 를 쓰므로 같은 뷰에 같은 종류의 표시 modifier 가 겹치지 않게 했다. 2026-12-13 실제 설정 창에서 확인한 결과 두 탭 모두 다섯 선택기(프리셋 가져오기·내보내기, "다른 앱…", 행의 "앱 실행…"·"파일 열기…")가 차례로 열리고 닫혔다. 서로 막는 것은 없었다(8절 `SettingsWindowPresetPanelTests`).
+- 테스트: 파일 읽기·크기 상한·실패 분류·개수·문단 구성은 `BindingPresetTests`, 저장·적용 경로는 `AppModelTests.testImportedPresetReplacesOnlyTheBindingsAndIsSavedAndApplied`, 형식과 관대한 디코드는 GestureCore 의 `GestureBindingPresetTests`, 실제 창의 패널·대화상자 표시는 `SettingsWindowPresetPanelTests`(환경 변수가 있을 때만, 8절).
+- 저장 패널의 확장자: SwiftUI 가 만든 저장 패널은 `allowedContentTypes = [public.json]` 이고 기본 이름에 확장자를 넣지 않는다. 확장자를 붙이는 것은 패널이다(헤더: 사용자가 확장자를 주지 않으면 첫 형식의 확장자를 쓴다). 스크래치 실험에서 같은 SwiftUI 패널을 로컬 패널로 띄워 저장하자 "FourGesture 프리셋.json" 이 되었고 다시 가져올 수 있었다. 실제(원격) 패널의 "저장" 은 프로그램으로 누를 수 없어 `ui-manual-checks.md` 에 남겼다(`platform-notes.md` j절).
 
 ## 3. 화면 구성
 
@@ -107,7 +108,7 @@
 
 ## 6. 오버레이 (`GestureFeedbackOverlay`)
 
-- 패널 세 개(그리기, Move/Resize 표시기, 실패 알림)는 모두 테두리 없는 `NSPanel`(`.nonactivatingPanel`), 투명 배경, 그림자 없음, `ignoresMouseEvents = true`, `hidesOnDeactivate = false`, 레벨 `.statusBar`, 모든 Space 와 전체 화면 보조 창으로 둔다. 마우스 입력을 가로채지 않고 앱을 활성화하지 않는다.
+- 패널 세 개(그리기, Move/Resize 표시기, 실패 알림)는 모두 테두리 없는 `NSPanel`(`.nonactivatingPanel`), 투명 배경, 그림자 없음, `ignoresMouseEvents = true`, `hidesOnDeactivate = false`, 레벨 `.statusBar`, 모든 Space 와 전체 화면 보조 창으로 둔다. 마우스 입력을 가로채지 않고 앱을 활성화하지 않는다. 마우스를 통과시키므로 커서 아래 앱·창 판정(`WindowOwner`, `system-design.md` 3.1절)은 패널을 건너뛰고 그 아래 창을 고른다. `WindowOwnerTests` 가 `GestureFeedbackOverlay.makePanel(contentView:)`(이 때문에 `private` 이 아님)로 만든 실제 패널로 확인한다. 패널 설정을 바꿔 마우스를 받게 하면 이 테스트가 실패해야 한다.
 - 그리기: `.began` 에서 `NSEvent.mouseLocation` 이 있는 화면의 보이는 영역 가운데에 550 x 400 패널을 놓고, 끝날 때까지 그 화면에 둔다. 경로는 정규화 좌표를 패널 안쪽 28pt 여백에 맞춰 y 를 뒤집어 그린다(흰 반투명 14pt 위에 붉은 8pt). 힌트는 72pt 붉은 반투명 글자, 인식 실패 힌트는 `?`. `.ended`/`.cancelled` 에서 바로 숨긴다. 획 보기를 끄면 배경과 힌트만 보인다. 이 설정은 `AppDelegate` 가 `overlay.showsStrokes` 클로저로 `model.settings` 를 읽게 묶는다(계약 `init()` 에 인자가 없으므로).
 - 표시기: 44pt 사각형, 커서 오른쪽 아래 18pt. 이동 `arrow.up.and.down.and.arrow.left.and.right`, 크기 조절 `arrow.up.left.and.arrow.down.right`.
 - 실패 알림: 커서가 있는 화면 위쪽 가운데(보이는 영역 위 끝에서 48pt), 최대 폭 440pt, 4초 뒤 숨김. 같은 문구는 10초 안에 다시 보이지 않는다(`ActionFailureNoticeThrottle`. 다른 문구는 바로 바꿔 보인다). 크기는 `NSHostingController.sizeThatFits(in:)` 에 폭 440 을 제안해 구하고 `sizingOptions = []` 로 둔다. 기본 옵션은 글자를 최소 폭으로 접어 잰 최소 크기를 창에 걸어 패널이 화면 높이만큼 커진다(스크래치 측정: 최소 높이 1409pt).
@@ -133,6 +134,21 @@ TEST_RUNNER_FOURGESTURE_UI_CAPTURE_DIRECTORY=<스크래치>/captures/ko \
 ```
 
 결과 폴더의 `build-info.txt` 에 번들 경로, 실행 파일 수정 시각, 언어가 남는다. 메뉴 막대 메뉴(`NSMenu`)는 이 방식으로 그릴 수 없어 문자열만 일반 뷰로 확인하고, 상호작용은 `docs/quality-assurance/ui-manual-checks.md` 에 둔다.
+
+`Tests/App/SettingsWindowPresetPanelTests` 는 실제 `SettingsWindowController` 창의 문자·제스처 탭에서 파일 선택기와 확인 대화상자를 연다. 환경 변수 `FOURGESTURE_UI_PANEL_CHECK` 가 있을 때만 돈다(값은 아무것이나).
+
+```sh
+TEST_RUNNER_FOURGESTURE_UI_PANEL_CHECK=1 \
+  xcodebuild -project FourGesture.xcodeproj -scheme FourGesture -configuration Debug \
+  -derivedDataPath <스크래치>/dd-app -destination 'platform=macOS' \
+  -test-timeouts-enabled YES -default-test-execution-time-allowance 120 \
+  -only-testing:FourGestureTests/SettingsWindowPresetPanelTests -testLanguage ko test-without-building
+```
+
+- 확인하는 것: 탭마다 "프리셋 가져오기…"(열기 패널, `.json`), "프리셋 내보내기…"(저장 패널, `.json`, 기본 이름 "FourGesture 프리셋"), "+" 메뉴의 "다른 앱…"(`.application`), 첫 행 선택기의 "앱 실행…"(`.application`)·"파일 열기…"(`.item`, `.folder`), 다시 "프리셋 가져오기…" 가 차례로 창에 시트로 붙고 취소하면 떨어지는지, 취소 뒤 선택기가 원래 동작을 보이는지. 제스처 탭 "모두 지우기…" 확인 대화상자의 제목·문단, 취소하면 그대로이고 "모두 지우기" 를 누르면 트랙패드 바인딩만 비는지.
+- 방법: 합성 입력을 post 하지 않는다. `NSApp` 의 `AXEnhancedUserInterface` 를 이 프로세스에서만 켜 SwiftUI 접근성 노드를 만들고 `accessibilityPerformPress` 로 누른다. 메뉴·선택기 항목은 `NSMenu.didBeginTrackingNotification` 에서 고르고 다음 차례에 닫는다. 패널은 `cancel(_:)`, 대화상자는 `NSButton.performClick(_:)` 으로 닫는다. 창과 시트는 alpha 0 이지만 시스템 파일 패널이 아주 잠깐 화면에 보일 수 있다.
+- 항상 돌리지 않는 이유: 시스템 파일 패널 서비스(원격 패널)를 띄우고 다른 사람이 쓰는 화면에 잠깐 보이며, 테스트 호스트가 실제 앱과 bundle id 가 같아 패널 상태 키(`NSNav*`, `NSOSP*`)를 사용자 앱의 defaults 도메인에 쓴다. 테스트는 시작 폴더를 임시 폴더로 두고 끝나면 그 키들을 되돌리지만, 테스트가 중간에 죽으면 되돌리지 못한다. CI 러너의 패널 서비스 응답도 보장되지 않는다.
+- 확인하지 못하는 것: 원격 패널은 `ok(_:)` 가 구현되어 있지 않아 실제로 저장하거나 파일을 골라 열 수 없다. 그래서 가져오기 확인 대화상자, 실패 알림, 저장 파일의 `.json` 확장자는 이 테스트 밖이다(`ui-manual-checks.md`, `platform-notes.md` j절).
 
 ## 9. 통합 단계에서 바꿀 지점
 
