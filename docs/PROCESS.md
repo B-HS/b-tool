@@ -8,16 +8,25 @@
 - [x] 리뷰와 수정 (opus) — critical 0, major 0, minor 4. 3건 수정(같은 앱 항목이 중복된 파일에서 보이지 않는 바인딩이 남던 문제와 문서 2건), 1건 보류(가져오기 경고 문구가 웹사이트 열기의 위험을 따로 설명하지 않음)
 - [x] 최종 검증 (sonnet) — 버전 검사, actionlint, 패키지 테스트 193개(엔진 164, Core 29), 앱 테스트 193개(캡처 1개 건너뜀), Debug·Release 빌드, 문자열 키 일치(253, Core 8). 메인이 로그의 핵심 줄을 확인함
 - [x] 커밋과 push (메인)
-- [ ] 실제 앱에서 확인하지 못한 것 — 열기·저장 패널과 확인 대화상자가 실제로 뜨는지, 한 창의 여러 파일 선택기가 서로 막지 않는지, 저장 패널이 `.json` 확장자를 붙이는지. 아래 충돌 수정 작업에서 실제 창으로 확인한다
+- [ ] 실제 앱에서 확인하지 못한 것 — 열기·저장 패널과 확인 대화상자가 실제로 뜨는지, 한 창의 여러 파일 선택기가 서로 막지 않는지, 저장 패널이 `.json` 확장자를 붙이는지. 아래 충돌 수정 작업의 "실제 창에서 프리셋 패널 확인" 에서 앞의 둘은 확인했다. 남은 것은 실제(원격) 저장 패널에서 저장했을 때의 확장자와 실제 열기 패널로 고른 파일의 가져오기 흐름이다(실기 확인, `ui-manual-checks.md`)
 
 ## 작업: 설정 창 위에서 트랙패드를 만지면 앱이 죽는 문제 (2026-12-13)
 
 - [x] 발견 — 메인이 `~/Library/Logs/DiagnosticReports` 에서 v0.1.0 (3) 충돌 보고서 3건을 확인했다(19:45:57, 19:46:02, 20:14:30). 사용자가 알린 것이 아니다
 - [x] 원인 — `Sources/Core/System/CursorApplicationLocator.swift` 가 전용 큐(`com.bhs.fourgesture.cursor-application`)에서 시스템 전체 요소로 AX 히트 테스트를 한다. 커서가 FourGesture 자신의 설정 창 위에 있으면 이 조회가 같은 프로세스 안에서 호출 스레드로 처리되어, SwiftUI 가 MainActor 격리 클로저를 백그라운드 스레드에서 평가하고 Swift 6 격리 검사(`_swift_task_checkIsolatedSwift` → `dispatch_assert_queue`)가 프로세스를 중단시킨다. 세 보고서 모두 충돌 스레드의 큐가 이 큐이고, 프레임은 `LaunchAtLoginRow.body`, `GeneralSettingsView.body`, `ActionPicker.body` 의 클로저다. 자기 프로세스인지 검사하는 코드는 히트 테스트 뒤에 있어 늦다
 - [x] 재현 조건 — 손쉬운 사용 권한이 있고, 커서가 FourGesture 설정 창 위에 있을 때 트랙패드에 손가락을 대거나 뗌. 자동 테스트와 짧은 실행 확인은 터치가 없어 이 경로를 지나지 않았다
-- [ ] 수정과 회귀 테스트 (opus)
-- [ ] 실제 창에서 프리셋 패널 확인 (opus)
-- [ ] 같은 종류의 결함 점검과 리뷰 (opus), 최종 검증 (sonnet)
+- [x] 원인 실험 — 스크래치 실행 파일로 자기 창 위 지점을 백그라운드 큐에서 시스템 전체 요소로 히트 테스트하면 자기 뷰의 `accessibilityHitTest` 가 메인 밖 스레드에서 불림을 확인했다. SwiftUI 충돌 자체는 실험에서 재현하지 못했다(보고서 프레임으로 확정). 권한 없는 상태의 동작은 확인하지 않았다(`docs/bug/settings-window-crash-2026-12-13.md`)
+- [x] 수정과 회귀 테스트 (opus) — 커서 아래 앱·창을 창 서버(`NSWindow.windowNumber(at:)` + 창 소유 pid)로 먼저 정하고 자기 프로세스에는 AX 를 묻지 않는다. Finder 빈 영역만 Finder 앱 요소로 조회. 창 액션의 히트 테스트도 같은 방식(시스템 전체 요소 사용 0). 테스트 `CursorApplicationLocatorTests` 7개, `WindowOwnerTests` 1개(실제 오버레이 패널). 실기 확인 항목은 `first-run-checklist.md` 3절, `system-manual-checks.md` "설정 창 위 터치"
+- [x] 실제 창에서 프리셋 패널 확인 (opus) — 결함 없음, 앱 코드 변경 없음. 결과와 남은 확인은 `ui-design.md` 2.4·8절, `platform-notes.md` j절
+    - [x] 스크래치 실험으로 방법 확인 — 패널 표시 방식, 버튼 누르기, 메뉴·선택기 항목 고르기, 원격·로컬 패널 차이
+    - [x] 테스트 호스트의 실제 설정 창으로 확인하는 테스트 — `Tests/App/SettingsWindowPresetPanelTests`(환경 변수 `FOURGESTURE_UI_PANEL_CHECK` 가 있을 때만). 문자·제스처 탭에서 프리셋 가져오기·내보내기, "다른 앱…", 행의 "앱 실행…"·"파일 열기…" 가 차례로 시트로 열리고 닫힘(서로 막지 않음), 형식과 기본 이름, 취소 뒤 선택기 값 복원, 모두 지우기 확인 대화상자(취소·확인). ko·en·ja 통과(각 약 11초), 일부러 가져오기 버튼을 끊으면 실패함을 확인
+    - [x] 확인하지 못한 것 — 원격 패널은 `ok(_:)` 가 없어 실제 저장·열기를 못 한다. 저장 확장자는 스크래치 실험(같은 SwiftUI 패널을 로컬 저장 패널로)에서 `.json` 이 붙음을 확인했다. 가져오기 확인 대화상자·실패 알림은 열기 패널을 로컬 패널로 바꾼 임시 테스트로 실제 창에서 한 번 봤지만 불안정하고 iCloud Drive 접근이 있어 저장소 테스트에서 뺐다. 체크박스는 `ui-manual-checks.md` 제스처·문자 탭
+    - [x] 세 언어 캡처에서 제스처·문자 탭 아래 버튼 줄 확인 — ko·en·ja 모두 잘리지 않음(빈 상태 포함). 캡처한 빌드가 방금 빌드임을 `build-info.txt` 의 실행 파일 수정 시각으로 확인
+    - [x] 문서(ui-design 2.4·8절, platform-notes j절, ui-manual-checks, ui-test-debt)와 검증 명령 5개
+- [x] 같은 종류의 결함 점검 (opus) — AX 를 쓰는 곳 6개와 메인 밖 경로 9개를 읽었다. 다른 결함 없음. 목록은 `system-design.md` 2절
+- [x] 리뷰 (opus) — 충돌 수정 검토, 같은 종류 결함 점검, 자기 창에 대한 AX 액션, 패널 확인 테스트 검토. critical 0, major 0. minor 1건 수정(커서 조회 큐의 찾은 요소에 AX 시간 제한이 빠져 있었음). 결과와 방법(메인 밖 경로 표, SIL 의 런타임 격리 검사 215곳 분류, AX 대상 표)은 `docs/memory/threading-audit.md`. 실험 근거가 없는 것은 전역 `NSEvent` 모니터 처리기의 호출 스레드 하나(디스어셈블리 근거만, `system-test-debt.md`). 패널 테스트의 약한 단언 1건은 `ui-test-debt.md` 에 남김
+- [x] 최종 검증 (sonnet) — 버전 검사, actionlint, 패키지 테스트 193개(엔진 164, Core 29), 앱 테스트 202개(환경 변수가 필요한 캡처·패널 테스트 2개 건너뜀)를 두 번 실행해 같은 결과, Debug·Release 빌드, 금지 구문 0건, 문자열 키 일치. 메인이 로그의 핵심 줄을 확인함
+- [x] 커밋과 push (메인)
 - [ ] 임시 회피 — v0.1.0 을 쓰는 동안에는 설정 창을 닫고 제스처를 쓴다
 - [ ] v0.1.1 draft 릴리스 — 사용자 지시("나머지 기능 다 업데이트하면 draft까지 다 잘해놔"). `project.yml` 버전, `docs/release-notes/v0.1.1.md`, Release 워크플로 실행, 산출물 확인(서명·공증·체크섬), draft 본문에 체크섬 반영. 공개는 사용자가 한다
 
