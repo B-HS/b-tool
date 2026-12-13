@@ -25,6 +25,7 @@
 ## Requirements
 
 - macOS 26.0 or later
+- Apple Silicon Mac (release builds are arm64 only)
 - A built-in trackpad or Magic Trackpad
 - Xcode 27.2 or later (source builds)
 - XcodeGen (`brew install xcodegen`)
