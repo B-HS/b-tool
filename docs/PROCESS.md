@@ -27,7 +27,8 @@
 - [x] 확인 — `/Library/PreferencePanes/Jitouch.prefPane` 는 이미 없었다(폴더 수정 시각 19:46). 남아 있던 것: 실행 중인 프로세스와 launchd 서비스 `com.jitouch.Jitouch.agent`, `~/Library/LaunchAgents/com.jitouch.Jitouch.plist`, `~/Library/Logs/com.jitouch.Jitouch.log`, `~/Library/Preferences/com.jitouch.Jitouch.plist`, 설치 영수증 `com.jitouch.Jitouch`, 조사 때 받은 소스 사본(세션 스크래치의 `jitouch-src`)
 - [x] 처리 — `launchctl bootout` 으로 서비스를 내려 프로세스를 끝냈다. 파일 3개와 소스 사본은 `/usr/bin/trash` 로 휴지통에 옮겼다(영구 삭제 아님). 설정 도메인은 사라졌다
 - [x] 검증 — Jitouch 프로세스, launchd 서비스, 이름에 jitouch 가 들어간 파일이 휴지통 밖에 없음
-- [ ] 사용자가 할 것 — 휴지통 비우기, `sudo pkgutil --forget com.jitouch.Jitouch`(영수증은 root 소유), 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용 목록에 Jitouch 가 남아 있으면 지우기(`tccutil` 은 앱이 없어 bundle id 를 찾지 못했다)
+- [x] 설치 영수증 — 사용자가 `sudo pkgutil --forget com.jitouch.Jitouch` 를 실행했다. `pkgutil --pkgs` 와 `/var/db/receipts` 에 남은 것이 없음을 확인했다
+- [ ] 사용자가 할 것 — 휴지통 비우기, 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용 목록에 Jitouch 가 남아 있으면 지우기(`tccutil` 은 앱이 없어 bundle id 를 찾지 못했다)
 - 남긴 것 — 이 저장소의 `docs/memory/jitouch-trackpad-spec.md` 등 Jitouch 를 언급하는 프로젝트 문서는 지우지 않았다. 휴지통의 `com.jitouch.Jitouch.plist … .plist` 는 예전 제스처 설정이다
 
 ## 작업: 로컬 실행 스크립트 `start.sh` (2026-12-13)
