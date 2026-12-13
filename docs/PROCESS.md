@@ -4,10 +4,21 @@
 
 사용자 지시: "All Application에 preset은 다 삭제해 one 부터 side scroll까지. 사용자가 그냥 처음부터 넣게하는거야. 또한 프리셋을 export / import할수있게해놓고". 해석과 결정은 `docs/acknowledge/2026-12-12-project-defaults.md` 에 있다.
 
-- [ ] 구현 — 기본 바인딩 제거(트랙패드 9개, 문자 12개), 바인딩 탭의 "기본값 복원" 정리, 프리셋 타입과 내보내기·가져오기, 테스트와 문서 (opus)
-- [ ] 리뷰와 수정 (opus)
-- [ ] 최종 검증 (sonnet)
-- [ ] 커밋과 push, CI 확인 (메인)
+- [x] 구현 (opus) — 기본 바인딩 제거(트랙패드 9개, 문자 12개, `DefaultBindings.swift` 삭제), 제스처·문자 탭의 "기본값 복원…" 을 "모두 지우기…" 로 변경, 빈 상태 안내, `GestureBindingPreset`(형식 표시와 버전 포함 JSON), "프리셋 가져오기…"·"프리셋 내보내기…". 예전 기본 바인딩은 테스트용 표 `jitouchDefaults` 로만 남김
+- [x] 리뷰와 수정 (opus) — critical 0, major 0, minor 4. 3건 수정(같은 앱 항목이 중복된 파일에서 보이지 않는 바인딩이 남던 문제와 문서 2건), 1건 보류(가져오기 경고 문구가 웹사이트 열기의 위험을 따로 설명하지 않음)
+- [x] 최종 검증 (sonnet) — 버전 검사, actionlint, 패키지 테스트 193개(엔진 164, Core 29), 앱 테스트 193개(캡처 1개 건너뜀), Debug·Release 빌드, 문자열 키 일치(253, Core 8). 메인이 로그의 핵심 줄을 확인함
+- [x] 커밋과 push (메인)
+- [ ] 실제 앱에서 확인하지 못한 것 — 열기·저장 패널과 확인 대화상자가 실제로 뜨는지, 한 창의 여러 파일 선택기가 서로 막지 않는지, 저장 패널이 `.json` 확장자를 붙이는지. 아래 충돌 수정 작업에서 실제 창으로 확인한다
+
+## 작업: 설정 창 위에서 트랙패드를 만지면 앱이 죽는 문제 (2026-12-13)
+
+- [x] 발견 — 메인이 `~/Library/Logs/DiagnosticReports` 에서 v0.1.0 (3) 충돌 보고서 3건을 확인했다(19:45:57, 19:46:02, 20:14:30). 사용자가 알린 것이 아니다
+- [x] 원인 — `Sources/Core/System/CursorApplicationLocator.swift` 가 전용 큐(`com.bhs.fourgesture.cursor-application`)에서 시스템 전체 요소로 AX 히트 테스트를 한다. 커서가 FourGesture 자신의 설정 창 위에 있으면 이 조회가 같은 프로세스 안에서 호출 스레드로 처리되어, SwiftUI 가 MainActor 격리 클로저를 백그라운드 스레드에서 평가하고 Swift 6 격리 검사(`_swift_task_checkIsolatedSwift` → `dispatch_assert_queue`)가 프로세스를 중단시킨다. 세 보고서 모두 충돌 스레드의 큐가 이 큐이고, 프레임은 `LaunchAtLoginRow.body`, `GeneralSettingsView.body`, `ActionPicker.body` 의 클로저다. 자기 프로세스인지 검사하는 코드는 히트 테스트 뒤에 있어 늦다
+- [x] 재현 조건 — 손쉬운 사용 권한이 있고, 커서가 FourGesture 설정 창 위에 있을 때 트랙패드에 손가락을 대거나 뗌. 자동 테스트와 짧은 실행 확인은 터치가 없어 이 경로를 지나지 않았다
+- [ ] 수정과 회귀 테스트 (opus)
+- [ ] 실제 창에서 프리셋 패널 확인 (opus)
+- [ ] 같은 종류의 결함 점검과 리뷰 (opus), 최종 검증 (sonnet)
+- [ ] 임시 회피 — v0.1.0 을 쓰는 동안에는 설정 창을 닫고 제스처를 쓴다
 - [ ] v0.1.1 draft 릴리스 — 사용자 지시("나머지 기능 다 업데이트하면 draft까지 다 잘해놔"). `project.yml` 버전, `docs/release-notes/v0.1.1.md`, Release 워크플로 실행, 산출물 확인(서명·공증·체크섬), draft 본문에 체크섬 반영. 공개는 사용자가 한다
 
 ## 작업: 손쉬운 사용 권한이 "허용 안 됨" 으로 남는 문제 (2026-12-13)
