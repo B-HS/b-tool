@@ -1,5 +1,16 @@
 # PROCESS
 
+## 작업: Release 워크플로 시험 실행 (2026-12-13)
+
+- [x] 첫 CI — run 49078988597 성공. 변수 없이 기본 러너 `xcode-27` 로 실행됨
+- [x] 시크릿 등록 확인 — 사용자가 5개를 넣었고 이름 5개가 저장소에 있음
+- [x] Release 시험 실행 — run 49095752237 실패. 버전 계산, 버전 검사, 패키지 테스트 164개, Debug 빌드, 앱 테스트까지 통과하고 "Import signing certificate" 에서 멈춤
+    - 로그: `base64: stdin: (null): error decoding base64 input stream`, `MACOS_CERTIFICATE is not valid base64`
+    - 원인: `MACOS_CERTIFICATE` 값이 base64 로 디코드되지 않는다. 워크플로는 공백을 지운 뒤 디코드하므로 base64 밖의 문자가 섞였거나 값이 잘린 경우다. 이 단계는 vslight 와 같은 코드다
+    - 이후 단계(Release 빌드, 서명, 공증, ZIP, draft)는 건너뛰어 나머지 시크릿 4개는 아직 시험되지 않았다. 태그와 릴리스는 만들어지지 않았다
+- [ ] `MACOS_CERTIFICATE` 다시 넣기 — 사용자. 클립보드를 거치지 않게 `base64 -i <파일>.p12 | tr -d '\n' | gh secret set MACOS_CERTIFICATE -R B-HS/four-gesture`. 넣기 전 확인은 TAIDE 의 `scripts/verify-signing-cert.sh <파일>.p12`
+- [ ] Release 다시 실행하고 서명·공증·draft 확인
+
 ## 작업: 로컬 실행 스크립트 `start.sh` (2026-12-13)
 
 - [x] `start.sh` 작성 — 빌드(`build/`), 서명, 실행 중인 사본 종료, 새 빌드 열기, 실행 경로 확인. 옵션 `--release`, `--no-build`, `--adhoc`, `--logs`. 형식은 TAIDE 의 `start.sh` 를 따랐다
