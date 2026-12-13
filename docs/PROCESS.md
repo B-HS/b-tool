@@ -28,7 +28,12 @@
 - [x] 최종 검증 (sonnet) — 버전 검사, actionlint, 패키지 테스트 193개(엔진 164, Core 29), 앱 테스트 202개(환경 변수가 필요한 캡처·패널 테스트 2개 건너뜀)를 두 번 실행해 같은 결과, Debug·Release 빌드, 금지 구문 0건, 문자열 키 일치. 메인이 로그의 핵심 줄을 확인함
 - [x] 커밋과 push (메인)
 - [ ] 임시 회피 — v0.1.0 을 쓰는 동안에는 설정 창을 닫고 제스처를 쓴다
-- [ ] v0.1.1 draft 릴리스 — 사용자 지시("나머지 기능 다 업데이트하면 draft까지 다 잘해놔"). `project.yml` 버전, `docs/release-notes/v0.1.1.md`, Release 워크플로 실행, 산출물 확인(서명·공증·체크섬), draft 본문에 체크섬 반영. 공개는 사용자가 한다
+- [x] v0.1.1 draft 릴리스 — 사용자 지시("나머지 기능 다 업데이트하면 draft까지 다 잘해놔")
+    - [x] `project.yml` 버전 0.1.1 (빌드 2), `docs/release-notes/v0.1.1.md`, README 요구 사항에 Apple Silicon 추가. 커밋 `7ff0e28`, CI run 49122062997 성공(앱 테스트 202개, 실패 0)
+    - [x] Release run 49122238011 성공 — v0.1.1 (빌드 5), 공증 `Accepted`, staple 통과
+    - [x] 산출물 확인 — draft 에서 ZIP 을 내려받아 확인: SHA256 일치, `codesign --verify --deep --strict` 통과, hardened runtime, `spctl` 결과 `accepted, source=Notarized Developer ID`, `stapler validate` 통과, 버전 0.1.1 (5), 최소 OS 26.0, arm64. 실행 파일에 `WindowOwner` 심볼과 프리셋 형식 문자열이 들어 있음
+    - [x] 릴리스 상태 — draft 로 남아 있고 태그 `v0.1.1` 은 아직 없다. 노트 파일과 draft 본문에 SHA256 을 채웠다
+    - [ ] 공개 — 사용자가 한다. 공개 전 실기 확인: 설정 창 위에서 트랙패드를 만져도 죽지 않는지, 프리셋 내보내기로 저장한 파일에 `.json` 이 붙고 가져오기로 다시 읽히는지(`docs/quality-assurance/first-run-checklist.md`, `ui-manual-checks.md`)
 
 ## 작업: 손쉬운 사용 권한이 "허용 안 됨" 으로 남는 문제 (2026-12-13)
 
