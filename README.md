@@ -54,11 +54,10 @@ If the General tab never shows touch input while you use the trackpad, check Sys
 ## Build
 
 ```bash
-xcodegen generate
-xcodebuild -project FourGesture.xcodeproj -scheme FourGesture -configuration Debug \
-  -derivedDataPath build build
-open build/Build/Products/Debug/FourGesture.app
+./start.sh
 ```
+
+`start.sh` builds the app, quits the running copy, and opens the new build. It signs with a Developer ID or Apple Development certificate from your keychain when one exists, so the Accessibility permission survives rebuilds; otherwise it signs ad hoc. See `./start.sh --help` for options.
 
 Tests:
 

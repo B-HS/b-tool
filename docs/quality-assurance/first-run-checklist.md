@@ -5,13 +5,10 @@
 ## 1. 확인할 빌드 열기
 
 - [ ] 이미 떠 있는 FourGesture 가 있으면 메뉴 막대 아이콘 > FourGesture 종료로 끈다.
-- [ ] 저장소 루트에서 빌드해 연다. Debug 빌드는 ad-hoc 서명이라 빌드할 때마다 권한을 다시 줘야 한다.
+- [ ] 저장소 루트에서 `start.sh` 로 빌드해 연다. 실행 중인 사본은 스크립트가 끝내고 새 빌드를 연다. 키체인에 Developer ID Application 이나 Apple Development 인증서가 있으면 그것으로 서명하므로 다시 빌드해도 권한이 유지된다. 출력이 `서명: ad-hoc` 이면 빌드할 때마다 권한을 지웠다가 다시 줘야 한다.
 
 ```bash
-xcodegen generate --spec project.yml
-xcodebuild -project FourGesture.xcodeproj -scheme FourGesture -configuration Debug \
-  -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
-open build/Build/Products/Debug/FourGesture.app
+./start.sh
 ```
 
 - [ ] 실행 중인 것이 방금 만든 빌드인지 확인한다. 한 줄만 나오고 경로가 `build/Build/Products/Debug/FourGesture.app` 로 끝나야 한다. 두 줄이거나 다른 경로면 나머지를 종료하고 다시 연다.

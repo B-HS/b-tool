@@ -1,5 +1,13 @@
 # PROCESS
 
+## 작업: 로컬 실행 스크립트 `start.sh` (2026-12-13)
+
+- [x] `start.sh` 작성 — 빌드(`build/`), 서명, 실행 중인 사본 종료, 새 빌드 열기, 실행 경로 확인. 옵션 `--release`, `--no-build`, `--adhoc`, `--logs`. 형식은 TAIDE 의 `start.sh` 를 따랐다
+- [x] 서명 방식 — 키체인의 Developer ID Application 또는 Apple Development 인증서를 찾아 서명하고 없으면 ad-hoc. ad-hoc 은 빌드마다 서명이 달라져 손쉬운 사용 권한을 매번 다시 줘야 하기 때문이다. `FOURGESTURE_SIGN_IDENTITY` 로 바꿀 수 있다
+- [x] 검증 — `shellcheck` 통과. 실제 실행으로 확인: 기본 경로(Debug 빌드, Developer ID 서명, `codesign --verify --deep --strict` 통과, 실행 경로 일치), 실행 중인 사본이 있을 때 교체(pid 가 바뀌고 1개만 남음), `--no-build --logs`(로그 출력, Ctrl+C 뒤 앱 유지). 확인 뒤 앱은 종료했다
+- [ ] 실행하지 않은 경로 — `--release`, `--adhoc`, 인증서가 없을 때의 ad-hoc 대체. 같은 빌드·서명 명령을 최종 검증에서 따로 확인했으므로 스크립트로는 다시 돌리지 않았다
+- [x] 문서 — README 의 Build 절과 `docs/quality-assurance/first-run-checklist.md` 1절을 `./start.sh` 로 바꿨다
+
 ## 작업: FourGesture v0.1.0 초기 구현
 
 Jitouch 의 트랙패드 제스처 기능을 대체하는 macOS 26 이상용 메뉴 막대 앱을 새로 만든다.
