@@ -51,6 +51,7 @@ Jitouch 의 트랙패드 제스처 기능을 대체하는 macOS 26 이상용 메
 ### 사용자 확인 대기
 
 - [ ] 실제 트랙패드 확인 — `docs/quality-assurance/first-run-checklist.md` 순서대로. 지금까지 터치 프레임을 한 번도 관찰하지 못해 좌표 방향, 상태 번호, 임계값이 모두 실기 미검증이다
-- [ ] GitHub 저장소 생성과 push — 외부 공개 작업이라 확인 후 진행
+- [x] GitHub 저장소 생성과 push — 2026-12-13 사용자 지시로 `B-HS/four-gesture` 를 비공개로 만들고 `main` 을 push 했다
 - [ ] 저장소 시크릿 등록: `MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` — 값은 사용자만 입력할 수 있다. 없으면 ad-hoc 서명 draft 로 만들어진다
+- [ ] 공개 전환 — 실기 확인 뒤 사용자가 정한다. README 의 다운로드 링크는 공개 저장소를 전제로 한다
 - [ ] 실기 확인 뒤 결정할 것: `docs/memory/engine-review.md` 10절의 1·2·5·6번, 그리기 중 스크롤 억제, 한 손가락 그리기의 커서 숨김 방식
