@@ -1,6 +1,6 @@
 # FourGesture 아키텍처와 모듈 계약
 
-작성일 2026-12-12. 같은 날 계약 검토 결과, 3단계 통합(개정 3), 3단계 리뷰 수정(개정 4)을 반영했다(이력은 9.1 절). 2단계(엔진, 시스템, UI, 배포 병렬 구현) 동안 이 문서의 계약은 동결되었고, 7절과 8절의 병렬 작업·동결 규칙은 2단계 한정이다. 근거 문서는 `docs/memory/jitouch-trackpad-spec.md`(이하 사양)와 `docs/memory/platform-notes.md`(이하 플랫폼 노트)다.
+작성일 2026-12-12. 같은 날 계약 검토 결과, 3단계 통합(개정 3), 3단계 리뷰 수정(개정 4)을, 2026-12-13 에 기본 바인딩 제거와 프리셋(개정 5)을 반영했다(이력은 9.1 절). 2단계(엔진, 시스템, UI, 배포 병렬 구현) 동안 이 문서의 계약은 동결되었고, 7절과 8절의 병렬 작업·동결 규칙은 2단계 한정이다. 근거 문서는 `docs/memory/jitouch-trackpad-spec.md`(이하 사양)와 `docs/memory/platform-notes.md`(이하 플랫폼 노트)다.
 
 ## 1. 모듈 구조와 의존 방향
 
@@ -102,7 +102,7 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
 - `GestureSettings` 가 저장 단위 전체다. `schemaVersion`(현재 1)은 이후 마이그레이션용이다.
 - 디코드는 관대하다(`Settings/LenientDecoding.swift`). 저장 형식은 그대로다.
   - 필드가 없거나 `null` 이거나 디코드할 수 없으면 그 필드만 기본값이다(빈 `{}` = 기본값). 하위 구조체(`RecognitionParameters`, `CharacterRecognitionSettings`, `ActionOptions`, `AppPreferences`)도 필드 단위로 같다.
-  - 바인딩 표에서 모르는 제스처 키, 디코드할 수 없는 바인딩(모르는 `GestureAction` case, 모르는 `BuiltInAction` 값 등)은 그 항목만 버린다. 앱 정체성(`application`)이 없거나 깨진 앱 항목은 그 앱 항목만 버린다.
+  - 바인딩 표에서 모르는 제스처 키, 디코드할 수 없는 바인딩(모르는 `GestureAction` case, 모르는 `BuiltInAction` 값 등)은 그 항목만 버린다. 앱 정체성(`application`)이 없거나 깨진 앱 항목은 그 앱 항목만 버린다. 같은 bundle id 의 앱 항목이 여럿이면 첫 항목만 남긴다(해석과 편집이 쓰는 항목이고, UI 는 같은 앱을 두 번 넣지 않는다. 2026-12-13 프리셋 리뷰에서 추가).
   - 최상위가 JSON 객체가 아닐 때만 throw 한다.
 - `JSONSettingsStore` 의무(시스템): 파일을 읽지 못하면(throw 또는 I/O 오류) 원본을 `settings.json.unreadable-<날짜시각>` 처럼 옆에 백업한 뒤 기본값으로 시작한다. 읽지 못한 파일을 그대로 덮어쓰지 않는다.
 - 필드: `isEnabled`(전체), `isTrackpadEnabled`(트랙패드), `recognition`(`RecognitionParameters`: `tapDuration` 0.25초 0.10~0.40, `sensitivity` 4.6666 4~10, `handedness`, `indexRingDistance` 0.33 0.10~0.45. 생성·디코드 때 범위로 자른다), `characterRecognition`(`isEnabled` 꺼짐, `isOneFingerDrawingEnabled` 꺼짐, `isTwoFingerDrawingEnabled` 켜짐, `showsStrokes` 켜짐), `trackpadBindings`, `characterBindings`, `actionOptions`(`scrollToEdgeMethod`: Home/End 기본, Cmd+화살표), `preferences`(`showsMenuBarIcon`, `logLevel`, `launchAtLogin` 미러).
@@ -113,7 +113,13 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
   3. 아니면 전역 항목이 켜져 있으면 그 액션.
   4. 아니면 `nil`(바인딩 없음). 전역의 unassigned 항목은 존재하지 않는다.
 - `GestureSettings.resolvedAction(for:cursorBundleIdentifier:frontmostBundleIdentifier:)` 는 `GestureID.applicationScope` 로 앱을 고른다. `availableGestures(...)` 는 해석 결과가 `nil`·`.none` 이 아니고 `isAllowed` 인 제스처 집합이다.
-- 기본 바인딩: 트랙패드 9개(사양 3.1), 문자 12개(사양 6.5). 탭별 "Restore Defaults" 는 `RecognitionParameters.defaults`, `CharacterRecognitionSettings.defaults`, `GestureBindingTable<TrackpadGesture>.defaults`, `GestureBindingTable<CharacterGesture>.defaults`, `ActionOptions.defaults`, `AppPreferences.defaults` 를 대입한다.
+- 기본 바인딩은 없다(2026-12-13 사용자 결정, 개정 5). `GestureSettings()`·`.defaults`, 바인딩 필드가 없거나 읽을 수 없는 파일의 두 바인딩 표는 빈 표(`GestureBindingTable()`)다. 이미 저장된 바인딩은 그대로 읽는다. UI 의 탭별 처리: 인식 탭 "기본값 복원" 은 `RecognitionParameters.defaults` 를 대입하고, 제스처·문자 탭 "모두 지우기" 는 그 탭의 바인딩 표를 빈 표로 바꾼다. `ActionOptions`·`CharacterRecognitionSettings` 를 되돌리는 동작은 없다.
+- 프리셋 `GestureBindingPreset`(`Settings/GestureBindingPreset.swift`): 트랙패드·문자 바인딩 표 두 개(모든 앱, 앱별 항목, 켜기 체크박스, unassigned 항목 포함)만 담는 순수 값이다. 인식 파라미터, 문자 인식 옵션, `ActionOptions`, `AppPreferences` 는 넣지 않는다.
+  - 저장 형식: 최상위 객체에 `format`(`formatIdentifier` = `com.bhs.fourgesture.binding-preset`), `formatVersion`(현재 1), `trackpadBindings`, `characterBindings`. 표의 JSON 모양은 설정 파일과 같다. `encodedData()` 는 들여쓰기·정렬된 키·`/` 를 이스케이프하지 않는 JSON 이다.
+  - 디코드: 최상위가 JSON 객체가 아니거나, `format` 이 다르거나, `formatVersion` 이 정수가 아니면 `GestureBindingPresetError.notAPreset`, `formatVersion` 이 현재보다 크면 `.newerFormatVersion` 이다. 나머지는 설정과 같은 관대한 규칙이다(표가 없으면 빈 표, 모르는 제스처·액션·정체성 없는 앱 항목은 그 항목만 버림, 같은 bundle id 의 앱 항목이 여럿이면 첫 항목만 남김). 더 새로운 형식을 거부하는 것은 가져오기가 현재 바인딩 전체를 바꾸기 때문이다. 제스처·액션 추가처럼 관대한 디코드로 읽히는 변경은 버전을 올리지 않는다.
+  - `decode(from:)` 은 프리셋과 함께 `droppedEntryCount`(데이터에 있던 바인딩·앱 항목 수 - 읽어 낸 수)를 돌려준다. 정체성이 없거나 앞 항목과 bundle id 가 같아 버린 앱 항목은 그 항목 1개와 안의 바인딩 수를 더해 센다. unassigned 항목은 세지 않는다.
+  - `GestureSettings.bindingPreset`: 두 표를 프리셋으로 읽고, 대입하면 두 표만 바꾼다. 앱의 가져오기는 `AppModel.settings.bindingPreset` 에 대입해 일반 설정 변경과 같은 저장·적용 경로를 탄다.
+  - 파일 읽기(크기 상한 4 MiB, 넘으면 읽지 않음), 확인 대화상자, 사용자 동작 경고는 앱(`Sources/Features/Presets`)이 맡는다(`ui-design.md` 2.4).
 
 ### 2.7 인식기 프로토콜 (`Recognition/`)
 
@@ -286,7 +292,8 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
 | charRegIndexRingDistance, Reset | `RecognitionParameters.indexRingDistance`, `defaultIndexRingDistance` |
 | Auto Set 보정 | UI 가 인식을 끈 사본을 `apply` 한 뒤 `GestureRuntimeControlling.touchFrames()` 의 두 손가락 x 간격으로 계산해 `indexRingDistance` 에 쓰고, 저장된 설정을 다시 `apply` 한다(2.8 절) |
 | 앱별 명령 목록, All Applications, 제스처별·앱별 체크박스, Other... | `GestureBindingTable`, `ApplicationGestureBindings`, `GestureBinding.isEnabled`, `ApplicationIdentity` |
-| Restore Defaults (탭별) | 2.6 절의 각 `defaults` |
+| Restore Defaults (탭별) | 인식 탭만 `RecognitionParameters.defaults`. 제스처·문자 탭은 기본 바인딩이 없으므로 "모두 지우기"(빈 표)로 바꿨다(2.6 절) |
+| 바인딩 프리셋 내보내기·가져오기 (FourGesture 추가) | `GestureBindingPreset`, `GestureSettings.bindingPreset` (2.6 절) |
 | 로그인 시 실행 | `LaunchAtLoginControlling` + `AppPreferences.launchAtLogin` 미러 |
 | 리비전 마이그레이션 | `GestureSettings.schemaVersion`, `currentSchemaVersion`. 다운그레이드·손으로 고친 파일은 관대한 디코드(2.6 절) |
 | Scroll to Top 키 선택 (플랫폼 노트 d5) | `ActionOptions.scrollToEdgeMethod` |
@@ -391,7 +398,7 @@ xcodebuild -project FourGesture.xcodeproj -scheme FourGesture -configuration Deb
 - 우선 규칙은 하나로 통일했다. 사양 8.3 은 클릭류와 모드 진입에 "앱 항목에 있으면(꺼져 있어도) 전역을 보지 않는" 더 단순한 조회를 쓰지만, FourGesture 는 모든 제스처에 4단계 규칙을 적용한다. 사용자가 보기에 같은 체크박스가 제스처마다 다르게 동작하지 않게 하려는 것이다.
 - 앱은 프로세스 이름이 아니라 bundle id 로 식별한다. Jitouch 의 Chrome, Word 별칭 처리가 필요 없다.
 - 문자 제스처 액션 목록 제한(사양 7.1)은 `isOfferedForCharacterGestures` 로 UI 에만 적용하고 저장·실행은 막지 않는다. Brightness, New·Open·Save·Copy·Paste·New Tab 은 트랙패드 메뉴에도 보여도 된다(사양 7.1 의 엔진 전용 액션).
-- 기본 바인딩은 사양 2.82.1 코드 기본값을 따른다. Three-Finger Tap(Middle Click)은 시스템 기본값 "3손가락 탭으로 찾아보기" 와 겹치므로 `systemGestureConflicts` 로 안내한다. 3손가락 드래그(손쉬운 사용 설정, 기본 꺼짐)를 켠 사용자에게는 One-Fix Two-Slide-Down·One-Fix-Press Two-Slide-Down 도 겹친다고 안내한다. 시스템 드래그의 마우스 다운을 엔진이 물리 클릭과 구별하지 못해 Close Tab 이 Quit 으로 바뀔 수 있기 때문이다(`engine-review.md` 10절 6번).
+- 기본 바인딩은 두지 않는다(2026-12-13 사용자 결정, `docs/acknowledge/2026-12-12-project-defaults.md`). 사용자가 처음부터 지정하고, 다른 Mac 의 구성은 프리셋으로 옮긴다. v0.1.0 은 사양 2.82.1 코드 기본값(트랙패드 9개, 문자 12개)을 넣었고, 테스트는 그 표를 `Tests/Core/Support/JitouchDefaultBindings.swift` 의 `jitouchDefaults` 로 명시해 전체 경로(`JitouchDefaultBindingPathTests` 등)를 계속 확인한다. 충돌 안내는 사용자가 지정한 바인딩에만 뜬다. 예를 들어 Three-Finger Tap 을 지정하면 시스템 기본값 "3손가락 탭으로 찾아보기" 와 겹친다고 안내하고, 3손가락 드래그(손쉬운 사용 설정, 기본 꺼짐)를 켠 사용자에게는 One-Fix Two-Slide-Down·One-Fix-Press Two-Slide-Down 도 겹친다고 안내한다. 시스템 드래그의 마우스 다운을 엔진이 물리 클릭과 구별하지 못해 Two-Slide-Down 이 Press 변형으로 바뀔 수 있기 때문이다(`engine-review.md` 10절 6번).
 - 시스템의 엄지와 세 손가락 오므리기(앱, `SystemTrackpadGesture.fourFingerPinch`)는 Three-Swipe-Down·Four-Swipe-Down 과, 펼치기(데스크탑 보기, `.fiveFingerPinch`)는 Three-Swipe-Up·Four-Swipe-Up 과 겹친다고 안내한다. 엄지가 아래 엄지로 걸러지면 세 손가락 스와이프로, 걸러지지 않으면 네 손가락 스와이프로 인식된다(합성 입력으로 확인, `SystemGestureFalsePositiveTests.testThumbAndThreeFingerPinchEmitsOnlyVerticalSwipes`). case 이름은 시스템 설정 키(`TrackpadFourFingerPinchGesture`, `TrackpadFiveFingerPinchGesture`)를 따른다.
 - 테스트는 vslight 관례대로 XCTest 를 쓴다.
 - 타임스탬프는 모두 `systemUptime` 시계이고, 단조성은 파이프라인의 clamp 로 보장한다. 인식기가 오래된 입력을 버리면 클릭이 상태 변경 없이 `.pass` 되어 모드 종료, 그리기 취소, One-Fix 탭 억제, 세 손가락 클릭 뒤 탭 억제가 조용히 깨지기 때문이다.
@@ -402,6 +409,7 @@ xcodebuild -project FourGesture.xcodeproj -scheme FourGesture -configuration Deb
 
 | 개정 | 날짜 | 내용 |
 | --- | --- | --- |
+| 5 | 2026-12-13 | 사용자 결정: 기본 바인딩 제거(`DefaultBindings.swift` 삭제, 새 설정의 바인딩 표는 빈 표), 바인딩 프리셋 `GestureBindingPreset`(형식 표시·버전, 관대한 디코드와 버린 항목 수, `GestureSettings.bindingPreset`), `GestureBindingTable.allBindings` 추가. 탭별 기본값 복원은 인식 탭만 남기고 제스처·문자 탭은 "모두 지우기". 리뷰 수정: 바인딩 표 디코드가 같은 bundle id 의 앱 항목을 첫 항목만 남긴다 |
 | 4 | 2026-12-12 | 3단계 리뷰 수정(`docs/bug/review-2026-12-12.md`): 커서 아래 창 활성화 실패 시 액션 생략, 화면 잠금 중 액션 생략, 이벤트 탭 설치 조건(권한 + 인식 켜짐 + 트랙패드)과 MainActor 밖 권한 감시, 3손가락 드래그 겹침 확대, 쓰이지 않던 `InertGestureRecognizer`·`GestureRecognizerConfiguration.disabled` 삭제 |
 | 3 | 2026-12-12 | 3단계 통합: 앱이 GestureEngine 을 링크하고 `TrackpadGestureRecognizer` 를 쓴다(대역 인식기 삭제). 계약 문구 정정 6건(`assessScroll` 은 기한 정산·최신 timestamp 와 무관, `ClickAssessment.events` 는 disposition 과 무관하게 순서 채널로, 사용 불가 문자는 `.ended(x)` 만, 한 손가락 그리기 `.began` 뒤 같은 호출의 `.extended`, One-Fix 탭 클릭 억제는 왼쪽 버튼만, 모든 기기의 빈 프레임 전달과 기기 목록 재생성 때 `reset()`). 동작 변경 3건(대기 중 손가락 0개면 창 이동 대기 모드 버림, 세 손가락 스크롤 억제는 연속 스크롤만, 엄지와 세 손가락 오므리기·펼치기 충돌 안내). 커서 아래 앱을 터치 끝에도 조회. 1절 의존 방향, 6절 표 정정. 7·8절은 2단계 한정 |
 | 2 | 2026-12-12 | 메인 결정 반영: release 트랙 소유 범위에 `Resources/**` 추가, 2단계 앱 타깃 작업을 시스템 → UI 순서로 직렬화 |

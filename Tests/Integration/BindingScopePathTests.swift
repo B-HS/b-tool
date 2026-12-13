@@ -16,7 +16,7 @@ final class BindingScopePathTests: XCTestCase {
     private static let nextTab = KeyCombination(key: .virtualKey(0x30), modifiers: .control)
 
     func testApplicationBindingWinsOverGlobalBindingOnlyUnderItsApplication() async throws {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings.jitouchDefaults
         settings.trackpadBindings.applications = [
             ApplicationGestureBindings(
                 application: Self.editor,
@@ -48,7 +48,7 @@ final class BindingScopePathTests: XCTestCase {
     }
 
     func testApplicationReachedByPointingAppliesFromTheFirstFrameOfTheNextTouch() async throws {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings.jitouchDefaults
         settings.trackpadBindings.applications = [
             ApplicationGestureBindings(
                 application: Self.editor,
@@ -72,7 +72,7 @@ final class BindingScopePathTests: XCTestCase {
     }
 
     func testApplicationUnassignedGesturesHideGlobalBindings() async throws {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings.jitouchDefaults
         settings.trackpadBindings.global[.threeFingerClick] = GestureBinding(.builtIn(.missionControl))
         settings.trackpadBindings.applications = [
             ApplicationGestureBindings(
@@ -145,7 +145,7 @@ final class BindingScopePathTests: XCTestCase {
     }
 
     private static var settingsBindingEveryExercisedGesture: GestureSettings {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings.jitouchDefaults
         settings.trackpadBindings.global[.threeFingerClick] = GestureBinding(.builtIn(.missionControl))
         settings.trackpadBindings.global[.leftSideScroll] = GestureBinding(.builtIn(.autoScroll))
         settings.characterRecognition.isEnabled = true

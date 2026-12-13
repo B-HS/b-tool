@@ -140,6 +140,7 @@ final class TouchPipelineTests: XCTestCase {
         let pipeline = TouchPipeline { PipelineRecordingRecognizer(configuration: $0, log: log) }
         var settings = GestureSettings.defaults
         settings.trackpadBindings.global[.threeSwipeLeft] = GestureBinding(.builtIn(.nextTab))
+        settings.trackpadBindings.global[.oneFixOneSlide] = GestureBinding(.builtIn(.moveResize))
 
         pipeline.apply(settings)
         pipeline.apply(settings)

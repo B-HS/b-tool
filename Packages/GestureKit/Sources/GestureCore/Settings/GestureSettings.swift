@@ -1,6 +1,6 @@
 import Foundation
 
-/// Everything FourGesture persists.
+/// Everything FourGesture persists. New settings have no bindings; the user assigns every gesture.
 ///
 /// Decoding falls back to ``defaults`` for every missing, `null` or undecodable field, and drops unknown
 /// gestures and actions inside the binding tables. It throws only when the document is not a JSON object.
@@ -26,8 +26,8 @@ public struct GestureSettings: Hashable, Sendable, Codable {
         isTrackpadEnabled: Bool = true,
         recognition: RecognitionParameters = .defaults,
         characterRecognition: CharacterRecognitionSettings = .defaults,
-        trackpadBindings: GestureBindingTable<TrackpadGesture> = .defaults,
-        characterBindings: GestureBindingTable<CharacterGesture> = .defaults,
+        trackpadBindings: GestureBindingTable<TrackpadGesture> = GestureBindingTable(),
+        characterBindings: GestureBindingTable<CharacterGesture> = GestureBindingTable(),
         actionOptions: ActionOptions = .defaults,
         preferences: AppPreferences = .defaults
     ) {

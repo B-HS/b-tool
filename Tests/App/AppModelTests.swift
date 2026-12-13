@@ -60,6 +60,26 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.settings.recognition.handedness, .left)
     }
 
+    func testImportedPresetReplacesOnlyTheBindingsAndIsSavedAndApplied() {
+        var stored = GestureSettings.defaults
+        stored.recognition.handedness = .left
+        stored.characterRecognition.isEnabled = true
+        stored.preferences.showsMenuBarIcon = false
+        stored.trackpadBindings.global[.threeFingerTap] = GestureBinding(.builtIn(.middleClick))
+        let preview = PreviewAppServices(settings: stored)
+        let model = preview.makeLaunchedModel()
+        let preset = GestureBindingPreset(characterBindings: GestureBindingTable(global: [.up: GestureBinding(.builtIn(.copy))]))
+
+        model.settings.bindingPreset = preset
+
+        var expected = stored
+        expected.trackpadBindings = GestureBindingTable()
+        expected.characterBindings = preset.characterBindings
+        XCTAssertEqual(model.settings, expected)
+        XCTAssertEqual(preview.settingsStore.savedSettings, [expected])
+        XCTAssertEqual(preview.runtime.appliedSettings, [expected])
+    }
+
     func testCalibrationAppliesAnUnsavedCopyWithRecognitionOff() {
         let preview = PreviewAppServices()
         let model = preview.makeLaunchedModel()

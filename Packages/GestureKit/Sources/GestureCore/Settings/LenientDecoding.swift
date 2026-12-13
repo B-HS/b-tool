@@ -32,6 +32,10 @@ extension KeyedDecodingContainer {
         decodeLeniently([LossyDecodable<Element>].self, forKey: key)?.compactMap(\.value)
     }
 
+    func keyCount(forKey key: Key) -> Int {
+        (try? nestedContainer(keyedBy: DynamicCodingKey.self, forKey: key))?.allKeys.count ?? 0
+    }
+
     func decodeLossyBindings<Gesture: BindableGesture>(
         of type: Gesture.Type,
         forKey key: Key

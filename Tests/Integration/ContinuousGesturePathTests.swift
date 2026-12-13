@@ -10,7 +10,7 @@ final class ContinuousGesturePathTests: XCTestCase {
     private static let hintDelay: TimeInterval = 0.35
 
     func testMoveResizeStartsTogglesAndEndsInOrder() async throws {
-        let harness = try IntegrationHarness()
+        let harness = try IntegrationHarness(settings: .jitouchDefaults)
         harness.script.enterWindowManipulation()
         harness.script.liftSlidingFinger()
         harness.script.tap(3, at: .at(0.55, 0.55))
@@ -28,7 +28,7 @@ final class ContinuousGesturePathTests: XCTestCase {
     }
 
     func testClickDuringMoveResizeIsSwallowedAndEndsTheMode() async throws {
-        let harness = try IntegrationHarness()
+        let harness = try IntegrationHarness(settings: .jitouchDefaults)
         harness.script.enterWindowManipulation(slidingDown: false)
         harness.script.liftSlidingFinger()
         await harness.play()
@@ -40,7 +40,7 @@ final class ContinuousGesturePathTests: XCTestCase {
     }
 
     func testCancelFromWindowManipulatorIsAnsweredByTheEngine() async throws {
-        let harness = try IntegrationHarness()
+        let harness = try IntegrationHarness(settings: .jitouchDefaults)
         harness.script.enterWindowManipulation()
         harness.script.liftSlidingFinger()
         await harness.play()
@@ -62,7 +62,7 @@ final class ContinuousGesturePathTests: XCTestCase {
     }
 
     func testLeftSideScrollDrivesAutoScrollAndFiltersNativeScrolling() async throws {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings.jitouchDefaults
         settings.trackpadBindings.global[.leftSideScroll] = GestureBinding(.builtIn(.autoScroll))
         let harness = try IntegrationHarness(settings: settings)
         harness.script.touchDown(TouchFrameScript.leftEdgeFingers)
@@ -154,7 +154,7 @@ final class ContinuousGesturePathTests: XCTestCase {
     }
 
     private static func drawingSettings(oneFinger: Bool) -> GestureSettings {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings.jitouchDefaults
         settings.characterRecognition.isEnabled = true
         settings.characterRecognition.isOneFingerDrawingEnabled = oneFinger
         return settings

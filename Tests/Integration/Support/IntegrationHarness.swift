@@ -18,7 +18,7 @@ final class IntegrationHarness {
     private var settings: GestureSettings
     private var playedFrameCount = 0
 
-    init(settings: GestureSettings = .defaults, cursorApplication: CursorApplication? = nil) throws {
+    init(settings: GestureSettings, cursorApplication: CursorApplication? = nil) throws {
         let effects = RuntimeRecordingEffects()
         let actions = RecordingActionEffects()
         var capturedPipeline: TouchPipeline?

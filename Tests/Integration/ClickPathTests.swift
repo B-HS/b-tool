@@ -21,7 +21,7 @@ final class ClickPathTests: XCTestCase {
     }
 
     func testClickSettlingADeferredFourFingerTapPassesAndRunsTheTap() async throws {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings.jitouchDefaults
         settings.trackpadBindings.global[.fourFingerTap] = GestureBinding(.builtIn(.missionControl))
         let harness = try IntegrationHarness(settings: settings)
         harness.script.landOneByOne(TouchFrameScript.fingersFromIndexToPinky, gap: 0.03)
@@ -38,7 +38,7 @@ final class ClickPathTests: XCTestCase {
     }
 
     func testPendingOneFixTapClaimsOnlyTheLeftButton() async throws {
-        let harness = try IntegrationHarness()
+        let harness = try IntegrationHarness(settings: .jitouchDefaults)
         harness.script.touchDown(1, at: .at(0.4, 0.5))
         harness.script.hold(for: 0.1)
         harness.script.touchDown(2, at: .at(0.55, 0.5))
@@ -55,7 +55,7 @@ final class ClickPathTests: XCTestCase {
     }
 
     func testThreeFingerScrollSuppressionAppliesOnlyToContinuousScrolling() async throws {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings.jitouchDefaults
         settings.trackpadBindings.global[.threeSwipeUp] = GestureBinding(.builtIn(.missionControl))
         let harness = try IntegrationHarness(settings: settings)
         harness.script.touchDown(TouchFrameScript.threeFingers)
@@ -66,7 +66,7 @@ final class ClickPathTests: XCTestCase {
     }
 
     private func threeFingerClick(binding: GestureAction?) async throws -> (harness: IntegrationHarness, decision: ClickDecision) {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings.jitouchDefaults
         settings.trackpadBindings.global[.threeFingerClick] = binding.map { GestureBinding($0) }
         let harness = try IntegrationHarness(settings: settings)
         harness.script.touchDown(TouchFrameScript.threeFingers)

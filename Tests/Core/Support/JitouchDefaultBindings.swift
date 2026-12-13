@@ -1,8 +1,7 @@
-import Foundation
+import GestureCore
 
 extension GestureBindingTable where Gesture == TrackpadGesture {
-    /// Global trackpad bindings that ship by default.
-    public static var defaults: GestureBindingTable<TrackpadGesture> {
+    static var jitouchDefaults: GestureBindingTable<TrackpadGesture> {
         GestureBindingTable(global: [
             .oneFixLeftTap: GestureBinding(.builtIn(.previousTab)),
             .oneFixRightTap: GestureBinding(.builtIn(.nextTab)),
@@ -18,8 +17,7 @@ extension GestureBindingTable where Gesture == TrackpadGesture {
 }
 
 extension GestureBindingTable where Gesture == CharacterGesture {
-    /// Global character bindings that ship by default.
-    public static var defaults: GestureBindingTable<CharacterGesture> {
+    static var jitouchDefaults: GestureBindingTable<CharacterGesture> {
         GestureBindingTable(global: [
             .b: GestureBinding(.builtIn(.launchBrowser)),
             .f: GestureBinding(.builtIn(.launchFinder)),
@@ -34,5 +32,11 @@ extension GestureBindingTable where Gesture == CharacterGesture {
             .slashUp: GestureBinding(.builtIn(.maximize)),
             .slashDown: GestureBinding(.builtIn(.unmaximize)),
         ])
+    }
+}
+
+extension GestureSettings {
+    static var jitouchDefaults: GestureSettings {
+        GestureSettings(trackpadBindings: .jitouchDefaults, characterBindings: .jitouchDefaults)
     }
 }

@@ -72,7 +72,9 @@ final class GestureRuntimeOutputTests: XCTestCase {
 
     func testDiscreteGestureRunsItsResolvedAction() {
         let (runtime, recorder) = makeRuntime()
-        runtime.apply(.defaults)
+        var settings = GestureSettings.defaults
+        settings.trackpadBindings.global[.threeFingerTap] = GestureBinding(.builtIn(.middleClick))
+        runtime.apply(settings)
 
         runtime.handleOutput(.gestureEvents([.discrete(.trackpad(.threeFingerTap)), .discrete(.trackpad(.fourFingerTap))]))
 

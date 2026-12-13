@@ -5,9 +5,9 @@ import XCTest
 final class SystemGestureConflictTests: XCTestCase {
     private static let allSystemGestures = Set(SystemTrackpadGesture.allCases)
 
-    func testDefaultBindingsConflictWithThreeFingerLookUpAndThreeFingerDrag() {
+    func testJitouchDefaultBindingsConflictWithThreeFingerLookUpAndThreeFingerDrag() {
         let conflicts = SystemTrackpadPreferences.conflicts(
-            settings: .defaults,
+            settings: .jitouchDefaults,
             enabledSystemGestures: Self.allSystemGestures
         )
 
@@ -19,7 +19,7 @@ final class SystemGestureConflictTests: XCTestCase {
 
     func testDisabledSystemGesturesAreNotReported() {
         let conflicts = SystemTrackpadPreferences.conflicts(
-            settings: .defaults,
+            settings: .jitouchDefaults,
             enabledSystemGestures: Self.allSystemGestures.subtracting([.threeFingerTapLookUp, .threeFingerDrag])
         )
 
@@ -27,7 +27,7 @@ final class SystemGestureConflictTests: XCTestCase {
     }
 
     func testThreeFingerDragConflictsWithGesturesThatSeeItsMouseDown() {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings.jitouchDefaults
         settings.trackpadBindings.global[.threeFingerClick] = GestureBinding(.builtIn(.middleClick))
         settings.trackpadBindings.global[.twoFixOneSlideLeft] = GestureBinding(.builtIn(.previousTab))
         settings.trackpadBindings.global[.threeFingerPinchIn] = GestureBinding(.builtIn(.zoom))
@@ -42,7 +42,7 @@ final class SystemGestureConflictTests: XCTestCase {
     }
 
     func testSwipeBindingsConflictWithMatchingSystemSwipes() {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings.jitouchDefaults
         settings.trackpadBindings.global[.threeSwipeLeft] = GestureBinding(.builtIn(.nextTab))
         settings.trackpadBindings.applications = [
             ApplicationGestureBindings(
@@ -80,7 +80,7 @@ final class SystemGestureConflictTests: XCTestCase {
     }
 
     func testBindingsWithoutEffectDoNotConflict() {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings.jitouchDefaults
         settings.trackpadBindings.global[.threeFingerTap] = GestureBinding(.builtIn(.middleClick), isEnabled: false)
         settings.trackpadBindings.global[.threeSwipeUp] = GestureBinding(GestureAction.none)
         settings.trackpadBindings.global[.rightSideScroll] = GestureBinding(.builtIn(.nextTab))
@@ -108,7 +108,7 @@ final class SystemGestureConflictTests: XCTestCase {
     }
 
     func testInactiveRecognitionHasNoConflicts() {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings.jitouchDefaults
         settings.isTrackpadEnabled = false
 
         XCTAssertTrue(SystemTrackpadPreferences.conflicts(settings: settings, enabledSystemGestures: Self.allSystemGestures).isEmpty)

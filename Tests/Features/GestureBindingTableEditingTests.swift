@@ -5,19 +5,26 @@ import XCTest
 final class GestureBindingTableEditingTests: XCTestCase {
     private static let safari = ApplicationIdentity(bundleIdentifier: "com.apple.Safari", displayName: "Safari")
     private static let safariScope = BindingScope.application(bundleIdentifier: "com.apple.Safari")
+    private static let tabAndMiddleClickBindings = GestureBindingTable<TrackpadGesture>(global: [
+        .oneFixLeftTap: GestureBinding(.builtIn(.previousTab)),
+        .threeFingerTap: GestureBinding(.builtIn(.middleClick)),
+    ])
 
     func testAddingApplicationAppendsOnceAndRemovingDropsIt() {
         var table = GestureBindingTable<TrackpadGesture>()
+        XCTAssertTrue(table.isEmpty)
 
         table.addApplication(Self.safari)
         table.addApplication(ApplicationIdentity(bundleIdentifier: Self.safari.bundleIdentifier, displayName: "Other"))
 
         XCTAssertEqual(table.applications.map(\.application), [Self.safari])
         XCTAssertTrue(table.contains(Self.safariScope))
+        XCTAssertFalse(table.isEmpty)
 
         table.removeApplication(bundleIdentifier: Self.safari.bundleIdentifier)
 
         XCTAssertTrue(table.applications.isEmpty)
+        XCTAssertTrue(table.isEmpty)
         XCTAssertFalse(table.contains(Self.safariScope))
         XCTAssertTrue(table.contains(.allApplications))
     }
@@ -38,7 +45,7 @@ final class GestureBindingTableEditingTests: XCTestCase {
     }
 
     func testDoNothingHidesTheGlobalActionOnlyInApplicationScope() {
-        var table = GestureBindingTable<TrackpadGesture>.defaults
+        var table = Self.tabAndMiddleClickBindings
         table.addApplication(Self.safari)
 
         table.select(.doNothing, for: .threeFingerTap, in: Self.safariScope)
@@ -54,11 +61,11 @@ final class GestureBindingTableEditingTests: XCTestCase {
     }
 
     func testCustomRequestsDoNotChangeTheTable() {
-        var table = GestureBindingTable<TrackpadGesture>.defaults
+        var table = Self.tabAndMiddleClickBindings
 
         table.select(.requestCustom(.keyboardShortcut), for: .oneFixLeftTap, in: .allApplications)
 
-        XCTAssertEqual(table, .defaults)
+        XCTAssertEqual(table, Self.tabAndMiddleClickBindings)
     }
 
     func testEnablingWithoutABindingDoesNothing() {
@@ -89,7 +96,7 @@ final class GestureBindingTableEditingTests: XCTestCase {
     }
 
     func testToggleAllTurnsEverythingOnUnlessAlreadyAllOn() {
-        var table = GestureBindingTable<TrackpadGesture>.defaults
+        var table = Self.tabAndMiddleClickBindings
         table.setBindingEnabled(false, for: .threeFingerTap, in: .allApplications)
         XCTAssertEqual(table.checkState(of: .allApplications), .mixed)
 
@@ -125,18 +132,5 @@ final class GestureBindingTableEditingTests: XCTestCase {
         XCTAssertFalse(identity.displayName.isEmpty)
         XCTAssertFalse(identity.displayName.hasSuffix(".app"))
         XCTAssertNil(ApplicationIdentity(applicationURL: URL(filePath: "/System", directoryHint: .isDirectory)))
-    }
-
-    func testRestoringTrackpadDefaultsAlsoRestoresActionOptions() {
-        var settings = GestureSettings.defaults
-        settings.trackpadBindings.addApplication(Self.safari)
-        settings.actionOptions.scrollToEdgeMethod = .commandArrow
-        settings.characterBindings = GestureBindingTable()
-
-        settings.restoreTrackpadGestureDefaults()
-
-        XCTAssertEqual(settings.trackpadBindings, .defaults)
-        XCTAssertEqual(settings.actionOptions, .defaults)
-        XCTAssertEqual(settings.characterBindings, GestureBindingTable())
     }
 }

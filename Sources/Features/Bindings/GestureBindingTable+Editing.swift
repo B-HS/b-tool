@@ -19,6 +19,10 @@ enum BindingCheckState: Equatable {
 }
 
 extension GestureBindingTable {
+    var isEmpty: Bool {
+        global.isEmpty && applications.isEmpty
+    }
+
     func contains(_ scope: BindingScope) -> Bool {
         scope == .allApplications || applicationBindings(for: scope.bundleIdentifier) != nil
     }

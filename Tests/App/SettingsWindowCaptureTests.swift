@@ -15,6 +15,11 @@ final class SettingsWindowCaptureTests: XCTestCase {
     private static let sampleStrokePointCount = 40
     private static let sampleHint = "S"
     private static let longDetail = "execution error: Not authorized to send Apple events to Finder. (-1743)"
+    private static let sampleDroppedEntryCount = 3
+    private static let dialogTextWidth: CGFloat = 420
+    private static let presetFailures: [BindingPresetFailure] = [
+        .unreadable, .tooLarge, .notAPreset, .newerFormatVersion, .exportFailed(reason: "You don't have permission to save the file."),
+    ]
     private static let safariScope = BindingScope.application(
         bundleIdentifier: PreviewAppServices.safariApplication.bundleIdentifier
     )
@@ -83,14 +88,35 @@ final class SettingsWindowCaptureTests: XCTestCase {
             named: "13-menu-content-strings",
             in: directory
         )
+        let emptyModel = PreviewAppServices().makeLaunchedModel()
         try capture(
             Form {
                 SystemGestureConflictSection()
             }
             .formStyle(.grouped)
-            .environment(PreviewAppServices().makeLaunchedModel())
+            .environment(emptyModel)
             .frame(width: SettingsTab.contentSize.width),
             named: "14-conflicts-none",
+            in: directory
+        )
+        try capture(
+            GestureSettingsView().environment(emptyModel)
+                .frame(width: SettingsTab.contentSize.width, height: SettingsTab.contentSize.height),
+            named: "15-gestures-empty",
+            in: directory
+        )
+        try capture(
+            CharacterSettingsView().environment(emptyModel)
+                .frame(width: SettingsTab.contentSize.width, height: SettingsTab.contentSize.height),
+            named: "16-characters-empty",
+            in: directory
+        )
+        try capture(
+            presetDialogText(for: BindingPresetImport(
+                preset: model.settings.bindingPreset,
+                droppedEntryCount: Self.sampleDroppedEntryCount
+            )),
+            named: "17-preset-dialog-text",
             in: directory
         )
         try buildDescription.write(to: directory.appending(path: "build-info.txt"), atomically: true, encoding: .utf8)
@@ -101,6 +127,20 @@ final class SettingsWindowCaptureTests: XCTestCase {
             let progress = Double(index) / Double(sampleStrokePointCount - 1)
             return TouchPoint(x: 0.5 + 0.22 * sin(progress * 2 * .pi), y: 0.85 - 0.7 * progress)
         }
+    }
+
+    private func presetDialogText(for presetImport: BindingPresetImport) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(verbatim: presetImport.confirmationMessage)
+            ForEach(Self.presetFailures, id: \.self) { failure in
+                Divider()
+                Text(verbatim: failure.errorDescription ?? "").bold()
+                Text(verbatim: failure.failureReason ?? "")
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: Self.dialogTextWidth, alignment: .leading)
+        .padding()
     }
 
     private var buildDescription: String {

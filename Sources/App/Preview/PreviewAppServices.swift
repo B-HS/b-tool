@@ -26,7 +26,21 @@ struct PreviewAppServices {
     }
 
     static var sample: PreviewAppServices {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings()
+        settings.trackpadBindings.global = [
+            .oneFixLeftTap: GestureBinding(.builtIn(.previousTab)),
+            .oneFixRightTap: GestureBinding(.builtIn(.nextTab)),
+            .oneFixOneSlide: GestureBinding(.builtIn(.moveResize)),
+            .twoFixIndexDoubleTap: GestureBinding(.builtIn(.refresh)),
+            .threeFingerTap: GestureBinding(.builtIn(.middleClick)),
+            .fourSwipeUp: GestureBinding(.builtIn(.missionControl), isEnabled: false),
+        ]
+        settings.characterBindings.global = [
+            .b: GestureBinding(.builtIn(.launchBrowser)),
+            .f: GestureBinding(.builtIn(.launchFinder)),
+            .up: GestureBinding(.builtIn(.copy)),
+            .down: GestureBinding(.builtIn(.paste)),
+        ]
         settings.trackpadBindings.applications = [
             ApplicationGestureBindings(
                 application: safariApplication,

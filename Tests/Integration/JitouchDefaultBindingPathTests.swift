@@ -5,18 +5,18 @@ import XCTest
 @testable import FourGesture
 
 @MainActor
-final class DefaultTrackpadBindingPathTests: XCTestCase {
+final class JitouchDefaultBindingPathTests: XCTestCase {
     private static let tabKey: CGKeyCode = 0x30
 
-    func testEveryDefaultTrackpadBindingIsCoveredHere() {
-        XCTAssertEqual(Set(GestureBindingTable<TrackpadGesture>.defaults.global.keys), [
+    func testEveryJitouchDefaultTrackpadBindingIsCoveredHere() {
+        XCTAssertEqual(Set(GestureBindingTable<TrackpadGesture>.jitouchDefaults.global.keys), [
             .oneFixLeftTap, .oneFixRightTap, .oneFixOneSlide, .oneFixTwoSlideDown, .oneFixPressTwoSlideDown,
             .twoFixIndexDoubleTap, .threeFingerTap, .pinkyToIndex, .indexToPinky,
         ])
     }
 
     func testOneFixLeftTapSelectsPreviousTab() async throws {
-        let harness = try IntegrationHarness()
+        let harness = try IntegrationHarness(settings: .jitouchDefaults)
         harness.script.oneFixTap(tappingAt: .at(0.25, 0.5))
         await harness.play()
 
@@ -25,7 +25,7 @@ final class DefaultTrackpadBindingPathTests: XCTestCase {
     }
 
     func testOneFixRightTapSelectsNextTab() async throws {
-        let harness = try IntegrationHarness()
+        let harness = try IntegrationHarness(settings: .jitouchDefaults)
         harness.script.oneFixTap(tappingAt: .at(0.55, 0.5))
         await harness.play()
 
@@ -34,7 +34,7 @@ final class DefaultTrackpadBindingPathTests: XCTestCase {
     }
 
     func testOneFixOneSlideRequestsWindowMove() async throws {
-        let harness = try IntegrationHarness()
+        let harness = try IntegrationHarness(settings: .jitouchDefaults)
         harness.script.enterWindowManipulation()
         harness.script.liftSlidingFinger()
         await harness.play()
@@ -44,7 +44,7 @@ final class DefaultTrackpadBindingPathTests: XCTestCase {
     }
 
     func testOneFixTwoSlideDownClosesTabUnderCursor() async throws {
-        let harness = try IntegrationHarness()
+        let harness = try IntegrationHarness(settings: .jitouchDefaults)
         harness.script.placeTwoSlideFingers()
         harness.script.slideTwoFingersDown()
         harness.script.liftAll()
@@ -55,7 +55,7 @@ final class DefaultTrackpadBindingPathTests: XCTestCase {
     }
 
     func testOneFixPressTwoSlideDownQuitsAndReleasesTheHeldButton() async throws {
-        let harness = try IntegrationHarness()
+        let harness = try IntegrationHarness(settings: .jitouchDefaults)
         harness.script.placeTwoSlideFingers()
         await harness.play()
         let decision = await harness.click()
@@ -71,7 +71,7 @@ final class DefaultTrackpadBindingPathTests: XCTestCase {
     }
 
     func testQuitIsNotSentToTheFrontmostAppWhenNoWindowUnderTheCursorActivates() async throws {
-        let harness = try IntegrationHarness()
+        let harness = try IntegrationHarness(settings: .jitouchDefaults)
         harness.actions.activatesWindow = false
         harness.script.placeTwoSlideFingers()
         await harness.play()
@@ -87,7 +87,7 @@ final class DefaultTrackpadBindingPathTests: XCTestCase {
     }
 
     func testTwoFixIndexDoubleTapRefreshes() async throws {
-        let harness = try IntegrationHarness()
+        let harness = try IntegrationHarness(settings: .jitouchDefaults)
         harness.script.twoFixIndexDoubleTap()
         await harness.play()
 
@@ -96,7 +96,7 @@ final class DefaultTrackpadBindingPathTests: XCTestCase {
     }
 
     func testThreeFingerTapPostsMiddleClick() async throws {
-        let harness = try IntegrationHarness()
+        let harness = try IntegrationHarness(settings: .jitouchDefaults)
         harness.script.threeFingerTap()
         await harness.play()
 
@@ -105,7 +105,7 @@ final class DefaultTrackpadBindingPathTests: XCTestCase {
     }
 
     func testPinkyToIndexZoomsWindowUnderCursor() async throws {
-        let harness = try IntegrationHarness()
+        let harness = try IntegrationHarness(settings: .jitouchDefaults)
         harness.script.landOneByOne(TouchFrameScript.fingersFromIndexToPinky.reversed())
         harness.script.liftAll()
         await harness.play()
@@ -115,7 +115,7 @@ final class DefaultTrackpadBindingPathTests: XCTestCase {
     }
 
     func testIndexToPinkyMinimizesWindowUnderCursor() async throws {
-        let harness = try IntegrationHarness()
+        let harness = try IntegrationHarness(settings: .jitouchDefaults)
         harness.script.landOneByOne(TouchFrameScript.fingersFromIndexToPinky)
         harness.script.liftAll()
         await harness.play()

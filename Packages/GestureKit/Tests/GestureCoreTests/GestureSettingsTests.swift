@@ -2,22 +2,48 @@ import XCTest
 @testable import GestureCore
 
 final class GestureSettingsTests: XCTestCase {
-    func testDefaultBindingsMatchSpecification() {
-        let trackpad = GestureSettings.defaults.trackpadBindings.global
-        XCTAssertEqual(trackpad.count, 9)
-        XCTAssertEqual(trackpad[.oneFixLeftTap]?.action, .builtIn(.previousTab))
-        XCTAssertEqual(trackpad[.threeFingerTap]?.action, .builtIn(.middleClick))
-        XCTAssertEqual(trackpad[.oneFixOneSlide]?.action, .builtIn(.moveResize))
-        let characters = GestureSettings.defaults.characterBindings.global
-        XCTAssertEqual(characters.count, 12)
-        XCTAssertEqual(characters[.slashDown]?.action, .builtIn(.unmaximize))
-        XCTAssertTrue(trackpad.allSatisfy { $0.value.action.isAllowed(for: $0.key.gestureID) })
-        XCTAssertTrue(characters.allSatisfy { $0.value.action.isAllowed(for: $0.key.gestureID) })
+    func testNewSettingsHaveNoBindings() {
+        for settings in [GestureSettings(), GestureSettings.defaults] {
+            XCTAssertEqual(settings.trackpadBindings, GestureBindingTable())
+            XCTAssertEqual(settings.characterBindings, GestureBindingTable())
+        }
     }
 
     func testEmptyDocumentDecodesToDefaults() throws {
         let decoded = try JSONDecoder().decode(GestureSettings.self, from: Data("{}".utf8))
         XCTAssertEqual(decoded, GestureSettings.defaults)
+    }
+
+    func testDocumentWithoutBindingFieldsDecodesToEmptyTables() throws {
+        let json = #"{"schemaVersion": 1, "isEnabled": true, "recognition": {"tapDuration": 0.3}}"#
+        let decoded = try JSONDecoder().decode(GestureSettings.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.trackpadBindings, GestureBindingTable())
+        XCTAssertEqual(decoded.characterBindings, GestureBindingTable())
+        XCTAssertEqual(decoded.recognition.tapDuration, 0.3)
+    }
+
+    func testStoredBindingsAreReadAsSaved() throws {
+        let json = #"""
+        {
+          "trackpadBindings": {
+            "applications": [],
+            "global": {
+              "oneFixLeftTap": {"action": {"builtIn": {"_0": "previousTab"}}, "isEnabled": true},
+              "threeFingerTap": {"action": {"builtIn": {"_0": "middleClick"}}, "isEnabled": false}
+            }
+          },
+          "characterBindings": {
+            "applications": [],
+            "global": {"slashDown": {"action": {"builtIn": {"_0": "unmaximize"}}, "isEnabled": true}}
+          }
+        }
+        """#
+        let decoded = try JSONDecoder().decode(GestureSettings.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.trackpadBindings.global, [
+            .oneFixLeftTap: GestureBinding(.builtIn(.previousTab)),
+            .threeFingerTap: GestureBinding(.builtIn(.middleClick), isEnabled: false),
+        ])
+        XCTAssertEqual(decoded.characterBindings.global, [.slashDown: GestureBinding(.builtIn(.unmaximize))])
     }
 
     func testRoundTripPreservesEveryActionShape() throws {
@@ -85,8 +111,42 @@ final class GestureSettingsTests: XCTestCase {
         XCTAssertEqual(decoded.trackpadBindings.global, [.threeFingerTap: GestureBinding(.builtIn(.middleClick))])
         XCTAssertEqual(decoded.trackpadBindings.applications.map(\.id), ["com.apple.Safari"])
         XCTAssertEqual(decoded.trackpadBindings.applications.first?.bindings, [.threeFingerTap: GestureBinding(.none)])
-        XCTAssertEqual(decoded.characterBindings, GestureSettings.defaults.characterBindings)
+        XCTAssertEqual(decoded.characterBindings, GestureBindingTable())
         XCTAssertThrowsError(try JSONDecoder().decode(GestureSettings.self, from: Data("[]".utf8)))
+    }
+
+    func testRepeatedApplicationEntriesKeepOnlyTheFirst() throws {
+        let json = #"""
+        {
+          "characterBindings": {
+            "applications": [
+              {
+                "application": {"bundleIdentifier": "com.apple.Safari", "displayName": "Safari"},
+                "bindings": {"b": {"action": {"none": {}}, "isEnabled": true}}
+              },
+              {
+                "application": {"bundleIdentifier": "com.apple.finder", "displayName": "Finder"},
+                "unassignedGestures": {"isEnabled": true}
+              },
+              {
+                "application": {"bundleIdentifier": "com.apple.Safari", "displayName": "Safari Copy"},
+                "bindings": {"f": {"action": {"builtIn": {"_0": "launchFinder"}}, "isEnabled": true}}
+              }
+            ]
+          }
+        }
+        """#
+        let decoded = try JSONDecoder().decode(GestureSettings.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.characterBindings.applications, [
+            ApplicationGestureBindings(
+                application: ApplicationIdentity(bundleIdentifier: "com.apple.Safari", displayName: "Safari"),
+                bindings: [.b: GestureBinding(.none)]
+            ),
+            ApplicationGestureBindings(
+                application: ApplicationIdentity(bundleIdentifier: "com.apple.finder", displayName: "Finder"),
+                unassignedGestures: UnassignedGesturesEntry()
+            ),
+        ])
     }
 
     func testRecognitionParametersAreClamped() throws {

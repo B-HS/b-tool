@@ -30,14 +30,17 @@ ps -axo pid,lstart,command | grep '[F]ourGesture.app/Contents/MacOS'
 - [ ] 트랙패드에 손가락 1개를 올리면 "터치 입력: 받음", "지금 닿은 손가락: 1". 2~5개로 늘리면 숫자가 따라가고, 모두 떼면 0 이 된다.
 - [ ] 실패하면(숫자가 안 바뀜) 이후 단계를 하지 않는다. "문제가 있을 때" 의 프로브부터 실행한다.
 
-## 4. 기본 바인딩 제스처
+## 4. 바인딩 지정과 제스처 확인
 
-[system-manual-checks.md](system-manual-checks.md) 의 "키 합성과 앱별 예외", [ui-manual-checks.md](ui-manual-checks.md) 의 "제스처·문자 탭" 에 더 많은 항목이 있다. 여기서는 기본 바인딩 중 안전한 것만 본다. Safari 에 탭 두 개와, 닫아도 되는 탭 하나를 준비한다. 일반 탭의 "마지막으로 인식한 제스처" 가 인식 결과를 보여 준다.
+새로 설치한 앱에는 바인딩이 없다(2026-12-13 사용자 결정). 먼저 아래 제스처에 동작을 지정한 뒤 확인한다. [system-manual-checks.md](system-manual-checks.md) 의 "키 합성과 앱별 예외", [ui-manual-checks.md](ui-manual-checks.md) 의 "제스처·문자 탭" 에 더 많은 항목이 있다. Safari 에 탭 두 개와, 닫아도 되는 탭 하나를 준비한다. 일반 탭의 "마지막으로 인식한 제스처" 가 인식 결과를 보여 준다.
 
+- [ ] 설정 > 제스처 탭의 "모든 앱" 에 "아직 지정한 동작이 없습니다…" 안내가 보이고 모든 행이 "동작 안 함" 인지 본다. v0.1.0 에서 설정을 한 번이라도 바꿨다면 그때 저장된 바인딩(예전 기본 바인딩 포함)이 그대로 보인다. 처음부터 하려면 "모두 지우기…" 를 쓴다.
+- [ ] "모든 앱" 에 다음을 지정한다: One-Fix Left-Tap 이전 탭, One-Fix Right-Tap 다음 탭, One-Fix One-Slide 창 이동 / 크기 조절, One-Fix Two-Slide-Down 닫기 / 탭 닫기, Three-Finger Tap 가운데 클릭, Pinky-To-Index 확대/축소, Index-To-Pinky 최소화. One-Fix-Press Two-Slide-Down 은 비워 둔다(Quit 같은 동작은 지금 확인하지 않는다).
+- [ ] "프리셋 내보내기…" 로 지금 바인딩을 파일로 남겨 둔다. 이후 확인 중에 바인딩을 지워도 "프리셋 가져오기…" 로 되돌릴 수 있다.
 - [ ] One-Fix Right-Tap(검지를 올려 둔 채 그 오른쪽을 중지로 탭): 다음 탭. 왼쪽을 탭하면 이전 탭.
 - [ ] One-Fix One-Slide(검지를 올려 둔 채 중지를 아래로): 모드가 켜지고, 한 손가락으로 커서를 움직이면 커서 아래 창이 따라 움직인다(위로 밀어 시작하면 크기 조절). 트랙패드를 누르거나 한 손가락으로 제자리를 탭하면 끝난다.
-- [ ] One-Fix Two-Slide-Down(검지를 올려 둔 채 중지와 약지를 함께 아래로): 커서 아래 창의 탭이 닫힌다. 닫아도 되는 탭에서만 한다. Quit 으로 바뀌는 Press 변형(검지로 누른 채)은 지금 하지 않는다.
-- [ ] Three-Finger Tap: 링크 위에서 가운데 클릭(새 탭으로 열림). 시스템의 "찾아보기 및 데이터 탐지기" 와 겹치므로 일반 탭 "시스템 제스처와 겹침" 에 보인다. 시스템 설정 > 트랙패드에서 끄면 사라진다.
+- [ ] One-Fix Two-Slide-Down(검지를 올려 둔 채 중지와 약지를 함께 아래로): 커서 아래 창의 탭이 닫힌다. 닫아도 되는 탭에서만 한다. Press 변형(검지로 누른 채)은 지금 하지 않는다.
+- [ ] Three-Finger Tap: 링크 위에서 가운데 클릭(새 탭으로 열림). 지정한 뒤에는 시스템의 "찾아보기 및 데이터 탐지기" 와 겹치므로 일반 탭 "시스템 제스처와 겹침" 에 보인다. 시스템 설정 > 트랙패드에서 끄면 사라진다.
 - [ ] Pinky-To-Index(소지부터 검지까지 차례로 올린 뒤 한꺼번에 뗌): 커서 아래 창 줌. 반대 순서는 최소화.
 - [ ] 기대와 다르면 어느 제스처가 어떻게 나왔는지(마지막으로 인식한 제스처 표시, 방향이 뒤집혔는지, 전혀 안 나오는지) 적어 둔다. 좌표 방향이나 임계값 문제일 수 있고, 인식 탭의 민감도·탭 시간으로 먼저 조정해 본다.
 
@@ -76,5 +79,5 @@ log stream --predicate 'subsystem == "com.bhs.fourgesture"' --level debug
 
 - [ ] 지난 로그 보기: `log show --last 10m --predicate 'subsystem == "com.bhs.fourgesture"' --level debug`
 - [ ] 크래시 보고서: `ls ~/Library/Logs/DiagnosticReports | grep -i FourGesture`
-- [ ] 설정이 꼬였을 때: 앱을 종료하고 `~/Library/Application Support/FourGesture/settings.json` 을 옮겨 두면 기본값으로 시작한다.
+- [ ] 설정이 꼬였을 때: 앱을 종료하고 `~/Library/Application Support/FourGesture/settings.json` 을 옮겨 두면 기본값(바인딩 없음)으로 시작한다. 바인딩만 다시 시작하려면 앱 안의 "모두 지우기…" 나 "프리셋 가져오기…" 를 쓴다.
 - [ ] 나머지 실기 항목은 [system-manual-checks.md](system-manual-checks.md) 와 [ui-manual-checks.md](ui-manual-checks.md) 를 위에서부터 한다.

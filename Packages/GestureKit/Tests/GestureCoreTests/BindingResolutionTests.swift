@@ -4,9 +4,20 @@ import XCTest
 final class BindingResolutionTests: XCTestCase {
     private let safari = ApplicationIdentity(bundleIdentifier: "com.apple.Safari", displayName: "Safari")
     private let finder = ApplicationIdentity(bundleIdentifier: "com.apple.finder", displayName: "Finder")
+    private let threeFingerTapMiddleClick = GestureBindingTable<TrackpadGesture>(
+        global: [.threeFingerTap: GestureBinding(.builtIn(.middleClick))]
+    )
+
+    func testNewSettingsResolveNothing() {
+        let settings = GestureSettings()
+        XCTAssertTrue(settings.availableGestures(cursorBundleIdentifier: nil, frontmostBundleIdentifier: nil).isEmpty)
+        XCTAssertTrue(GestureID.allCases.allSatisfy { gesture in
+            settings.resolvedAction(for: gesture, cursorBundleIdentifier: nil, frontmostBundleIdentifier: nil) == nil
+        })
+    }
 
     func testApplicationBindingOverridesGlobal() {
-        var table = GestureBindingTable<TrackpadGesture>.defaults
+        var table = threeFingerTapMiddleClick
         table.applications = [
             ApplicationGestureBindings(application: safari, bindings: [.threeFingerTap: GestureBinding(.builtIn(.closeTab))]),
         ]
@@ -16,7 +27,7 @@ final class BindingResolutionTests: XCTestCase {
     }
 
     func testDisabledApplicationBindingFallsThroughToUnassignedThenGlobal() {
-        var table = GestureBindingTable<TrackpadGesture>.defaults
+        var table = threeFingerTapMiddleClick
         table.applications = [
             ApplicationGestureBindings(
                 application: safari,
@@ -31,14 +42,15 @@ final class BindingResolutionTests: XCTestCase {
     }
 
     func testDisabledOrMissingGlobalBindingResolvesToNil() {
-        var table = GestureBindingTable<TrackpadGesture>.defaults
+        var table = threeFingerTapMiddleClick
         XCTAssertNil(table.resolvedAction(for: .fourFingerTap, in: nil))
         table.global[.threeFingerTap]?.isEnabled = false
         XCTAssertNil(table.resolvedAction(for: .threeFingerTap, in: nil))
     }
 
     func testCharacterGesturesResolveAgainstFrontmostApplication() {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings()
+        settings.characterBindings.global[.b] = GestureBinding(.builtIn(.launchBrowser))
         settings.characterBindings.applications = [
             ApplicationGestureBindings(application: finder, bindings: [.b: GestureBinding(.none)]),
         ]
@@ -61,11 +73,17 @@ final class BindingResolutionTests: XCTestCase {
     }
 
     func testRecognizerConfigurationCarriesAvailableGestures() {
-        var settings = GestureSettings.defaults
+        var settings = GestureSettings()
+        settings.trackpadBindings = threeFingerTapMiddleClick
+        settings.trackpadBindings.global[.oneFixOneSlide] = GestureBinding(.builtIn(.moveResize))
         settings.trackpadBindings.global[.leftSideScroll] = GestureBinding(.builtIn(.autoScroll))
         settings.trackpadBindings.global[.rightSideScroll] = GestureBinding(.builtIn(.zoom))
         settings.trackpadBindings.applications = [
             ApplicationGestureBindings(application: safari, unassignedGestures: UnassignedGesturesEntry()),
+        ]
+        settings.characterBindings.global = [
+            .b: GestureBinding(.builtIn(.launchBrowser)),
+            .up: GestureBinding(.builtIn(.copy)),
         ]
         let elsewhere = GestureRecognizerConfiguration(
             settings: settings,
@@ -73,17 +91,15 @@ final class BindingResolutionTests: XCTestCase {
             frontmostBundleIdentifier: finder.bundleIdentifier
         )
         XCTAssertTrue(elsewhere.isEnabled)
-        XCTAssertEqual(elsewhere.availableGestures.count, 9 + 1 + 12)
-        XCTAssertTrue(elsewhere.availableGestures.contains(.trackpad(.leftSideScroll)))
-        XCTAssertFalse(elsewhere.availableGestures.contains(.trackpad(.rightSideScroll)))
+        XCTAssertEqual(elsewhere.availableGestures, [
+            .trackpad(.threeFingerTap), .trackpad(.oneFixOneSlide), .trackpad(.leftSideScroll), .character(.b), .character(.up),
+        ])
         let overSafari = GestureRecognizerConfiguration(
             settings: settings,
             cursorBundleIdentifier: safari.bundleIdentifier,
             frontmostBundleIdentifier: finder.bundleIdentifier
         )
-        XCTAssertEqual(overSafari.availableGestures, Set(CharacterGesture.allCases.compactMap { gesture in
-            settings.characterBindings.global[gesture] == nil ? nil : GestureID.character(gesture)
-        }))
+        XCTAssertEqual(overSafari.availableGestures, [.character(.b), .character(.up)])
         settings.isTrackpadEnabled = false
         XCTAssertFalse(GestureRecognizerConfiguration(
             settings: settings,

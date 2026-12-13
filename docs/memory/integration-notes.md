@@ -71,7 +71,7 @@
 
 | 파일 | 테스트 | 확인하는 것 |
 | --- | --- | --- |
-| `DefaultTrackpadBindingPathTests` | `testEveryDefaultTrackpadBindingIsCoveredHere` | 기본 바인딩이 아래 9개와 같음 |
+| `JitouchDefaultBindingPathTests` (2026-12-13 `DefaultTrackpadBindingPathTests` 에서 이름 변경) | `testEveryJitouchDefaultTrackpadBindingIsCoveredHere` | 테스트용 표 `GestureBindingTable.jitouchDefaults`(v0.1.0 의 기본 바인딩, `Tests/Core/Support/JitouchDefaultBindings.swift`)가 아래 9개와 같음. 앱에는 기본 바인딩이 없고 `IntegrationHarness` 는 설정을 반드시 받는다 |
 | | `testOneFixLeftTapSelectsPreviousTab` | Ctrl+Shift+Tab, 활성화 없음 |
 | | `testOneFixRightTapSelectsNextTab` | Ctrl+Tab |
 | | `testOneFixOneSlideRequestsWindowMove` | 창 조작 시작(이동) 요청, 키 없음 |
@@ -146,7 +146,7 @@
 
 | 항목 | 근거 |
 | --- | --- |
-| `GestureSettings.restoreRecognitionDefaults()` 를 호출부의 `recognition = .defaults` 로 바꾸기 | 쓰이는 코드다(인식 탭의 기본값 복원). 탭마다 하나씩인 복원 함수 세 개(`restoreTrackpadGestureDefaults`, `restoreCharacterGestureDefaults`)와 같은 자리에 두어 탭별 복원 규칙을 한 파일에서 보게 한 것이고 `ui-design.md` 2.2 에 그렇게 적혀 있다 |
+| `GestureSettings.restoreRecognitionDefaults()` 를 호출부의 `recognition = .defaults` 로 바꾸기 | 쓰이는 코드다(인식 탭의 기본값 복원). 탭마다 하나씩인 복원 함수 세 개(`restoreTrackpadGestureDefaults`, `restoreCharacterGestureDefaults`)와 같은 자리에 두어 탭별 복원 규칙을 한 파일에서 보게 한 것이고 `ui-design.md` 2.2 에 그렇게 적혀 있다. 2026-12-13 기본 바인딩 제거로 제스처·문자 탭의 복원 함수 두 개는 지웠고 인식 탭의 것만 남았다 |
 | 첫 실행 개선안 중 "권한 구획을 일반 탭 맨 위로" | 일반 탭의 첫 화면(780 x 600)에 권한 영역이 이미 보인다(세 언어 캡처 `1-settings-general.png`). 설정 창을 여는 것으로 충분하다 |
 
 ### 10.3 미룬 것

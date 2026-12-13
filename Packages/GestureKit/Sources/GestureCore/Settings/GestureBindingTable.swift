@@ -72,6 +72,7 @@ public struct ApplicationGestureBindings<Gesture: BindableGesture>: Hashable, Se
 ///
 /// Decoding drops unknown gestures, undecodable actions and application entries without an identity
 /// instead of failing, so a file written by a newer version keeps everything this version understands.
+/// It also keeps only the first entry for each bundle identifier, the one that resolution and editing use.
 public struct GestureBindingTable<Gesture: BindableGesture>: Hashable, Sendable, Codable {
     public var global: [Gesture: GestureBinding]
     public var applications: [ApplicationGestureBindings<Gesture>]
@@ -84,8 +85,14 @@ public struct GestureBindingTable<Gesture: BindableGesture>: Hashable, Sendable,
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         global = container.decodeLossyBindings(of: Gesture.self, forKey: .global) ?? [:]
-        applications = container.decodeLossyArray(of: ApplicationGestureBindings<Gesture>.self, forKey: .applications)
-            ?? []
+        var decodedBundleIdentifiers = Set<String>()
+        applications = (container.decodeLossyArray(of: ApplicationGestureBindings<Gesture>.self, forKey: .applications)
+            ?? []).filter { decodedBundleIdentifiers.insert($0.id).inserted }
+    }
+
+    /// Every binding in the table: the global bindings followed by each application's bindings.
+    public var allBindings: [GestureBinding] {
+        Array(global.values) + applications.flatMap(\.bindings.values)
     }
 
     public func applicationBindings(for bundleIdentifier: String?) -> ApplicationGestureBindings<Gesture>? {

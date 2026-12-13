@@ -168,7 +168,7 @@
 탭하여 클릭은 One-Fix 탭의 클릭 억제(엔진 `buttonDown`)가 다루고, 2손가락 탭은 거의 동시에 닿아야 해서 고정 손가락이 먼저 있는 One-Fix 탭과 구분된다고 보고 경고하지 않는다. 사용자가 끄기 어려운 기본 설정이라 경고가 잡음이 되기 때문이다. 실기에서 겹침이 보이면 표에 더한다.
 
 - 3손가락 드래그는 3단계 리뷰에서 넓혔다. 시스템 드래그의 마우스 다운은 탭에 물리 클릭처럼 오고 엔진이 구별하지 못하므로(`engine-review.md` 10절 6번), 세 손가락 다운은 Three-Finger Click 이 되고 눌림 상태가 One-Fix Two-Slide 를 Press 변형으로 바꾼다. Two-Fix One-Slide 와 Three-Finger Pinch 는 세 손가락이 움직이는 동안 시스템 드래그가 함께 시작될 수 있어서 넣었다(실기 미확인).
-- 기본 바인딩에서는 Three-Finger Tap(가운데 클릭)과 3손가락 찾아보기, 그리고 3손가락 드래그를 켠 경우 One-Fix Two-Slide-Down(Close Tab)·One-Fix-Press Two-Slide-Down(Quit)이 충돌한다(테스트로 고정).
+- 앱에는 기본 바인딩이 없어 새 설치에는 충돌이 없다(2026-12-13). v0.1.0 의 기본 바인딩(테스트용 표 `jitouchDefaults`)에서는 Three-Finger Tap(가운데 클릭)과 3손가락 찾아보기, 그리고 3손가락 드래그를 켠 경우 One-Fix Two-Slide-Down(Close Tab)·One-Fix-Press Two-Slide-Down(Quit)이 충돌한다(`SystemGestureConflictTests` 로 고정).
 - `openTrackpadSettings()` 는 `x-apple.systempreferences:com.apple.Trackpad-Settings.extension` 을 연다(URL 동작 미검증).
 
 ### 3.8 `framesNotReceived` 판정

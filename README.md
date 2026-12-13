@@ -14,7 +14,8 @@
 
 - Trackpad gestures: One-Fix and Two-Fix combinations, three- and four-finger taps, clicks, swipes and pinches, Pinky-To-Index sequences, and left/right side scroll.
 - Character gestures drawn with one or two fingers.
-- Per-app bindings with a global fallback.
+- Per-app bindings with a global fallback. No gesture is bound until you assign it.
+- Export and import binding presets as JSON files.
 - Built-in actions (tabs, windows, Mission Control, media keys, and more), keyboard shortcuts, and opening files, websites, or apps.
 - Move / Resize and Auto Scroll modes.
 - Warnings when a gesture conflicts with a macOS trackpad setting.
@@ -46,10 +47,11 @@ If the General tab never shows touch input while you use the trackpad, check Sys
 
 1. Click the FourGesture icon in the menu bar and choose Turn FourGesture On or Off, or Settings…
 2. Settings > General: permission, trackpad status (fingers touching now), Open at Login, overlapping system gestures.
-3. Settings > Gestures: assign an action to each gesture, for all apps or one app. Default bindings include One-Fix Left-Tap / Right-Tap for Previous / Next Tab and Three-Finger Tap for Middle Click.
-4. Settings > Characters: character gestures are off until you turn on Enable Character Gestures.
-5. Settings > Recognition: sensitivity, tap time, and Index–Ring Distance.
-6. If a macOS trackpad gesture overlaps one of yours, turn it off in System Settings > Trackpad.
+3. Settings > Gestures: a new install has no bindings. Assign an action to each gesture you want, for all apps or one app.
+4. Settings > Characters: character gestures are off until you turn on Enable Character Gestures, and drawn characters need their own actions.
+5. Export Preset… and Import Preset… (Gestures and Characters tabs) save or load all trackpad and character bindings as one JSON file. Importing replaces your current bindings after a confirmation that shows what the preset contains and warns about keyboard shortcut, app, file, and website actions. Clear All… removes the bindings of the current tab.
+6. Settings > Recognition: sensitivity, tap time, and Index–Ring Distance.
+7. If a macOS trackpad gesture overlaps one of yours, turn it off in System Settings > Trackpad.
 
 ## Build
 

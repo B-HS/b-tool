@@ -24,7 +24,7 @@
 - [ ] 응답 없는 앱 위에서 창 액션을 해 MainActor 가 막힌 동안 권한을 끈다(3단계 리뷰). 기대: MainActor 정지와 무관하게 1초 안에 `accessibility permission revoked, removing event tap`.
 - [ ] 탭이 꺼졌다 켜진 뒤 버튼 상태(3단계 리뷰): `re-enabled after …` 로그가 난 직후 One-Fix Two-Slide-Down 이 Press 변형으로 나오지 않는다(일반 탭 "마지막으로 인식한 제스처"). 가운데 클릭 변환 중 탭이 다시 켜져도 대상 앱에서 가운데 버튼이 눌린 채 남지 않는다.
 - [ ] 입력 모니터링(3단계 리뷰): 프레임이 막혀 `framesNotReceived` 가 보이면 시스템 설정 > 개인정보 보호 및 보안 > 입력 모니터링 목록에 FourGesture 가 있는지 본다. FourGesture 는 `IOHIDRequestAccess`·`CGRequestListenEventAccess` 를 부르지 않으므로 목록에 없을 수 있다. 없으면 안내 문구를 "+ 로 추가" 로 바꾸거나 요청 버튼을 더한다.
-- [ ] 권한이 없을 때 Three-Finger Tap(기본 Middle Click)을 하면 실패 안내가 보인다. 기대: "손쉬운 사용 권한이 없어 제스처 동작을 실행하지 못했습니다."
+- [ ] 권한이 없을 때 Middle Click 에 묶은 Three-Finger Tap 을 하면 실패 안내가 보인다. 기대: "손쉬운 사용 권한이 없어 제스처 동작을 실행하지 못했습니다."
 - [ ] 평소 클릭·드래그·오른쪽 클릭·스크롤이 지연 없이 동작한다. 기대: 체감 지연 없음, `re-enabled after timeout` 로그 없음.
 - [ ] 보안 입력(암호 입력란) 중에도 탭이 유지되거나 다시 켜진다. 기대: `re-enabled after user input` 로그 뒤 정상 동작.
 - [ ] `event tap re-enabled after user input` 의 원인(3단계 리뷰, 통합 실행에서 한 번 관찰): 로그 순서를 본다. 설치 때마다 `event tap installed` 바로 뒤에 한 번만 나오면 `installEventTap` 의 `tapEnable(false)` 가 만든 무해한 알림이다. 그 밖의 시점(보안 입력 등)에 나오면 따로 조사한다.
@@ -49,7 +49,7 @@
 - [ ] Next/Previous Tab(Ctrl+Tab, Ctrl+Shift+Tab)이 Safari·Chrome 에서 동작한다.
 - [ ] Close Tab 은 커서 아래 창을 앞으로 가져온 뒤 그 창의 탭을 닫는다. 기대: 다른 창이 앞에 있어도 커서 아래 창의 탭이 닫힘. 다른 앱의 창이면 그 앱이 활성화되며 키가 그 앱에 감(활성화 직후 키가 이전 앱으로 가면 보고).
 - [ ] 활성화 실패 시 키를 보내지 않는다(3단계 리뷰). One-Fix Two-Slide-Down 에 눈에 보이는 무해한 사용자 단축키를 묶는다(Quit 은 쓰지 않는다). Dock, 메뉴 막대 상태 항목, 바탕화면, 멈춘 앱 위에서 각각 실행한다. 기대: 최전면 앱이 키를 받지 않음, 로그 수준 자세히에서 `skipped without a window to activate under the cursor`. 위 요소들이 정말 AX 창을 내주지 않는지도 함께 본다. 최전면 앱의 창 안이지만 AX 창을 내주지 않는 요소 위에서는 키가 그 앱에 간다.
-- [ ] Press 제스처 뒤 버튼 상태(3단계 리뷰): One-Fix-Press Two-Slide-Down 과 One-Fix Two-Slide-Down 에 서로 다른 무해한 액션을 묶는다. Press 제스처 → 손 떼기 → 클릭 없이 일반 Two-Slide-Down 순서로 한다. 기대: 일반 액션. Press 액션이 나오면 합성 왼쪽 버튼 업 때문에 물리 up 이 탭에 오지 않은 것이다(엔진 눌림 상태가 남아 기본 바인딩에서 Close Tab 이 Quit 이 된다).
+- [ ] Press 제스처 뒤 버튼 상태(3단계 리뷰): One-Fix-Press Two-Slide-Down 과 One-Fix Two-Slide-Down 에 서로 다른 무해한 액션을 묶는다. Press 제스처 → 손 떼기 → 클릭 없이 일반 Two-Slide-Down 순서로 한다. 기대: 일반 액션. Press 액션이 나오면 합성 왼쪽 버튼 업 때문에 물리 up 이 탭에 오지 않은 것이다(엔진 눌림 상태가 남아 Two-Slide-Down 이 Press 변형으로 바뀐다. 예전 기본 바인딩처럼 Close Tab 과 Quit 을 묶었다면 Close Tab 이 Quit 이 된다).
 - [ ] 사용자가 누른 수정 키(3단계 리뷰): Shift 나 Command 를 물리적으로 누른 채 Close Tab, Next Tab 제스처를 한다. 기대: 합성 단축키에 누른 수정 키가 섞이지 않음, 합성 수정 키 up 뒤에도 아직 누르고 있는 수정 키가 다음 클릭에 그대로 실림.
 - [ ] Quit 이 Finder 에서는 Finder 창만 모두 닫고 Finder 는 종료하지 않는다. 다른 앱은 Cmd+Q 로 종료된다.
 - [ ] Refresh: Safari 새로 고침, Mail 은 새 메일 받기(Shift+Cmd+N), Preview·Messages 는 아무 일도 없음.
@@ -120,7 +120,7 @@
 
 ## 시스템 제스처 충돌 (3단계 리뷰)
 
-- [ ] 3손가락 드래그(손쉬운 사용 > 포인터 제어 > 트랙패드 옵션)를 켜고, 로그 수준 디버그로 텍스트 편집기에서 본다. 결과는 일반 탭 "마지막으로 인식한 제스처"와 로그로 확인한다. (a) One-Fix Two-Slide-Down 이 시스템 드래그의 마우스 다운 때문에 One-Fix-Press Two-Slide-Down(기본 Quit)으로 바뀌는지. (b) Three-Finger Click 을 Middle Click 에 묶은 상태의 3손가락 드래그가 가운데 버튼 드래그로 바뀌는지. (c) Two-Fix One-Slide 와 Three-Finger Pinch 중에 드래그가 시작되는지. 충돌 목록에는 이 제스처들이 이미 나온다. (a)가 맞으면 엔진에서 시스템 드래그의 다운을 거르는 방법(`engine-review.md` 10절 6번)을 정한다.
+- [ ] 3손가락 드래그(손쉬운 사용 > 포인터 제어 > 트랙패드 옵션)를 켜고, 로그 수준 디버그로 텍스트 편집기에서 본다. 결과는 일반 탭 "마지막으로 인식한 제스처"와 로그로 확인한다. (a) One-Fix Two-Slide-Down 이 시스템 드래그의 마우스 다운 때문에 One-Fix-Press Two-Slide-Down 으로 바뀌는지(두 제스처에 서로 다른 무해한 동작을 묶어 확인한다). (b) Three-Finger Click 을 Middle Click 에 묶은 상태의 3손가락 드래그가 가운데 버튼 드래그로 바뀌는지. (c) Two-Fix One-Slide 와 Three-Finger Pinch 중에 드래그가 시작되는지. 충돌 목록에는 이 제스처들이 이미 나온다. (a)가 맞으면 엔진에서 시스템 드래그의 다운을 거르는 방법(`engine-review.md` 10절 6번)을 정한다.
 - [ ] Mission Control 을 켜고 앱 Exposé 를 끈 상태에서 `TrackpadThreeFingerVertSwipeGesture` 가 0 이 아닌지 `defaults read`(읽기 전용)로 본다. 0 이 아니면 Three-Swipe-Down 이 실제로는 겹치지 않는데도 충돌로 보인다. 앱(Launchpad)·데스크탑 보기 제스처를 시스템 설정에서 끌 때 트랙패드 키(`TrackpadFourFingerPinchGesture`, `TrackpadFiveFingerPinchGesture`)가 바뀌는지, `com.apple.dock` 의 `showLaunchpadGestureEnabled`·`showDesktopGestureEnabled`·`showAppExposeGestureEnabled`·`showMissionControlGestureEnabled` 만 바뀌는지 대조한다. dock 키만 바뀐다면 끈 뒤에도 충돌 안내가 사라지지 않는다.
 
 ## 배포 빌드 (3단계 리뷰)

@@ -3,7 +3,7 @@ import SwiftUI
 
 struct GestureSettingsView: View {
     @Environment(AppModel.self) private var model
-    @State private var isConfirmingRestore = false
+    @State private var isConfirmingClear = false
 
     var body: some View {
         @Bindable var model = model
@@ -18,18 +18,20 @@ struct GestureSettingsView: View {
                 }
                 .fixedSize()
                 Spacer()
-                Button("기본값 복원…") {
-                    isConfirmingRestore = true
+                BindingPresetButtons()
+                Button("모두 지우기…") {
+                    isConfirmingClear = true
                 }
+                .disabled(model.settings.trackpadBindings.isEmpty)
             }
             .padding(12)
         }
-        .confirmationDialog("제스처 설정을 기본값으로 되돌릴까요?", isPresented: $isConfirmingRestore) {
-            Button("기본값 복원", role: .destructive) {
-                model.settings.restoreTrackpadGestureDefaults()
+        .confirmationDialog("트랙패드 제스처에 지정한 동작을 모두 지울까요?", isPresented: $isConfirmingClear) {
+            Button("모두 지우기", role: .destructive) {
+                model.settings.trackpadBindings = GestureBindingTable()
             }
         } message: {
-            Text("앱별 항목과 직접 지정한 동작이 모두 지워집니다.")
+            Text("모든 앱과 앱별 항목에 지정한 동작이 모두 지워집니다. 남겨 두려면 먼저 프리셋을 내보내세요.")
         }
     }
 }

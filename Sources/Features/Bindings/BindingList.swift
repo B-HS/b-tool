@@ -10,6 +10,12 @@ struct BindingList<Gesture: BindingEditorGesture>: View {
 
     var body: some View {
         Form {
+            if table.isEmpty {
+                Section {
+                    Text("아직 지정한 동작이 없습니다. 제스처마다 동작을 고르거나 프리셋을 가져오세요.")
+                        .foregroundStyle(.secondary)
+                }
+            }
             if let bundleIdentifier = scope.bundleIdentifier {
                 Section {
                     row(
