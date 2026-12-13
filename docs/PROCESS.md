@@ -13,8 +13,22 @@
     - 로그: `SecKeychainItemImport: The user name or passphrase you entered is not correct.`, `Could not import the .p12. Check MACOS_CERTIFICATE_PASSWORD ...`
     - 원인: `MACOS_CERTIFICATE_PASSWORD` 가 지금 넣은 `.p12` 의 내보내기 암호와 맞지 않는다. 이 시크릿은 처음 넣은 값 그대로다(09:59 UTC)
     - 태그와 릴리스는 만들어지지 않았다. 나머지 시크릿 3개(공증용)는 아직 시험되지 않았다
-- [ ] `MACOS_CERTIFICATE_PASSWORD` 다시 넣기 — 사용자. `gh secret set MACOS_CERTIFICATE_PASSWORD -R B-HS/four-gesture`. 넣기 전에 TAIDE 의 `scripts/verify-signing-cert.sh <파일>.p12` 로 파일과 암호가 맞는지 확인
-- [ ] Release 다시 실행하고 서명·공증·draft 확인
+- [x] `MACOS_CERTIFICATE_PASSWORD` 다시 넣기 — 사용자가 로컬 검증(`verify-signing-cert.sh` 2/3·3/3 통과) 뒤 다시 넣음(10:43 UTC 갱신 확인)
+- [x] Release 세 번째 실행 — run 49099764611 성공. v0.1.0 (빌드 3). 인증서 가져오기, Release 빌드, 서명, 공증(`"status":"Accepted"`), staple, ZIP, 릴리스 생성 모두 통과. 시크릿 5개가 모두 동작함
+- [x] 산출물 확인 — 릴리스에서 ZIP 을 내려받아 확인: SHA256 일치, `codesign --verify --deep --strict` 통과, hardened runtime, `spctl` 결과 `accepted, source=Notarized Developer ID`, `stapler validate` 통과, 버전 0.1.0 (3), 최소 OS 26.0
+    - ZIP 의 실행 파일은 arm64 만 들어 있다(`lipo -archs`). 로컬 Release 빌드는 x86_64 와 arm64 를 모두 포함했다. Intel 지원이 필요하면 워크플로의 빌드 설정을 맞춰야 한다
+- [x] 릴리스 상태 — 워크플로는 draft 로 만들었고(로그의 `untagged-…` 주소), 25초 뒤인 10:45:45 UTC 에 공개 상태가 되어 태그 `v0.1.0` 이 `3075174` 에 생겼다. 이벤트 기록의 actor 는 `github-actions[bot]` 인데, vslight 에서 사용자가 직접 공개한 v0.1.3 도 같은 값으로 남아 있어 누가 공개했는지는 이 기록으로 구분되지 않는다. 저장소가 비공개라 외부에는 보이지 않는다
+- [x] 릴리스 노트 마무리 — `docs/release-notes/v0.1.0.md` 와 공개된 릴리스 본문에 서명 상태와 SHA256 을 채우고 draft 문구와 ad-hoc 안내를 뺐다. 요구 사항에 Apple Silicon 을 더했다
+
+## 작업: 사용자 Mac 에서 Jitouch 제거 (2026-12-13)
+
+사용자가 "Jitouch 관련된 것을 모두 삭제" 하라고 지시했다. 저장소 밖의 작업이다.
+
+- [x] 확인 — `/Library/PreferencePanes/Jitouch.prefPane` 는 이미 없었다(폴더 수정 시각 19:46). 남아 있던 것: 실행 중인 프로세스와 launchd 서비스 `com.jitouch.Jitouch.agent`, `~/Library/LaunchAgents/com.jitouch.Jitouch.plist`, `~/Library/Logs/com.jitouch.Jitouch.log`, `~/Library/Preferences/com.jitouch.Jitouch.plist`, 설치 영수증 `com.jitouch.Jitouch`, 조사 때 받은 소스 사본(세션 스크래치의 `jitouch-src`)
+- [x] 처리 — `launchctl bootout` 으로 서비스를 내려 프로세스를 끝냈다. 파일 3개와 소스 사본은 `/usr/bin/trash` 로 휴지통에 옮겼다(영구 삭제 아님). 설정 도메인은 사라졌다
+- [x] 검증 — Jitouch 프로세스, launchd 서비스, 이름에 jitouch 가 들어간 파일이 휴지통 밖에 없음
+- [ ] 사용자가 할 것 — 휴지통 비우기, `sudo pkgutil --forget com.jitouch.Jitouch`(영수증은 root 소유), 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용 목록에 Jitouch 가 남아 있으면 지우기(`tccutil` 은 앱이 없어 bundle id 를 찾지 못했다)
+- 남긴 것 — 이 저장소의 `docs/memory/jitouch-trackpad-spec.md` 등 Jitouch 를 언급하는 프로젝트 문서는 지우지 않았다. 휴지통의 `com.jitouch.Jitouch.plist … .plist` 는 예전 제스처 설정이다
 
 ## 작업: 로컬 실행 스크립트 `start.sh` (2026-12-13)
 
