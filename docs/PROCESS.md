@@ -8,7 +8,12 @@
     - 로그: `base64: stdin: (null): error decoding base64 input stream`, `MACOS_CERTIFICATE is not valid base64`
     - 원인: `MACOS_CERTIFICATE` 값이 base64 로 디코드되지 않는다. 워크플로는 공백을 지운 뒤 디코드하므로 base64 밖의 문자가 섞였거나 값이 잘린 경우다. 이 단계는 vslight 와 같은 코드다
     - 이후 단계(Release 빌드, 서명, 공증, ZIP, draft)는 건너뛰어 나머지 시크릿 4개는 아직 시험되지 않았다. 태그와 릴리스는 만들어지지 않았다
-- [ ] `MACOS_CERTIFICATE` 다시 넣기 — 사용자. 클립보드를 거치지 않게 `base64 -i <파일>.p12 | tr -d '\n' | gh secret set MACOS_CERTIFICATE -R B-HS/four-gesture`. 넣기 전 확인은 TAIDE 의 `scripts/verify-signing-cert.sh <파일>.p12`
+- [x] `MACOS_CERTIFICATE` 다시 넣기 — 사용자가 다시 넣음(10:05 UTC 갱신 확인). base64 디코드는 통과함
+- [x] Release 두 번째 실행 — run 49096311722 실패. 같은 단계의 `security import` 에서 멈춤
+    - 로그: `SecKeychainItemImport: The user name or passphrase you entered is not correct.`, `Could not import the .p12. Check MACOS_CERTIFICATE_PASSWORD ...`
+    - 원인: `MACOS_CERTIFICATE_PASSWORD` 가 지금 넣은 `.p12` 의 내보내기 암호와 맞지 않는다. 이 시크릿은 처음 넣은 값 그대로다(09:59 UTC)
+    - 태그와 릴리스는 만들어지지 않았다. 나머지 시크릿 3개(공증용)는 아직 시험되지 않았다
+- [ ] `MACOS_CERTIFICATE_PASSWORD` 다시 넣기 — 사용자. `gh secret set MACOS_CERTIFICATE_PASSWORD -R B-HS/four-gesture`. 넣기 전에 TAIDE 의 `scripts/verify-signing-cert.sh <파일>.p12` 로 파일과 암호가 맞는지 확인
 - [ ] Release 다시 실행하고 서명·공증·draft 확인
 
 ## 작업: 로컬 실행 스크립트 `start.sh` (2026-12-13)
