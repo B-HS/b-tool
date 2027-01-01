@@ -694,6 +694,8 @@ func runAppStateAndWidgetTests() async {
     try expect(repeated, "타이머로 여러 번 조회되어야 합니다: \(fixture.provider.callCount)")
     try expect(state.nextRefreshAt != nil)
     state.stop()
+    let isSettled = await waitUntil(timeout: 2.0) { !state.isRefreshing }
+    try expect(isSettled, "멈출 때 진행 중이던 조회가 끝나야 합니다")
     let countAfterStop = fixture.provider.callCount
     try await Task.sleep(nanoseconds: 200_000_000)
     try expectEqual(fixture.provider.callCount, countAfterStop)
