@@ -2091,6 +2091,22 @@
         }
       }
     },
+    "같은 암호를 두 번 적으세요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the same password twice."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同じパスワードを2回入力してください。"
+          }
+        }
+      }
+    },
     "거의 최대화" : {
       "localizations" : {
         "en" : {
@@ -2711,22 +2727,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "許可を開く"
-          }
-        }
-      }
-    },
-    "권한 요청…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Request Access…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アクセスを要求…"
           }
         }
       }
@@ -3499,6 +3499,22 @@
         }
       }
     },
+    "다시 등록" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Register Again"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登録し直す"
+          }
+        }
+      }
+    },
     "다시 연 앱부터 바뀝니다." : {
       "localizations" : {
         "en" : {
@@ -4023,6 +4039,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "2本指を広げて描く"
+          }
+        }
+      }
+    },
+    "두 암호가 같습니다." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The passwords match."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2つのパスワードが一致しました。"
           }
         }
       }
@@ -5095,22 +5127,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "感度"
-          }
-        }
-      }
-    },
-    "바꾸기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Change"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "変更"
           }
         }
       }
@@ -6843,6 +6859,22 @@
         }
       }
     },
+    "시스템 설정에서 켰는데도 그대로인가요?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turned it on in System Settings but nothing changed?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定でオンにしたのに変わりませんか?"
+          }
+        }
+      }
+    },
     "시스템 설정의 로그인 항목에서 승인이 필요합니다." : {
       "localizations" : {
         "en" : {
@@ -7191,6 +7223,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "パスワード"
+          }
+        }
+      }
+    },
+    "암호 바꾸기" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Password"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パスワードを変更"
           }
         }
       }
@@ -9675,22 +9723,6 @@
         }
       }
     },
-    "정하기" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "決定"
-          }
-        }
-      }
-    },
     "정해짐" : {
       "localizations" : {
         "en" : {
@@ -11191,6 +11223,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "コンテキスト"
+          }
+        }
+      }
+    },
+    "켜 둔 기록이 지금 b-tool 과 맞지 않을 때 생깁니다. 기록을 지우고 다시 요청하니, 열리는 설정에서 b-tool 을 한 번 더 켜세요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This happens when the saved entry does not match this b-tool. The entry is removed and requested again, so turn b-tool on once more in the settings that open."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存された記録が現在の b-tool と一致しないときに起こります。記録を削除してもう一度要求するので、開いた設定で b-tool をもう一度オンにしてください。"
           }
         }
       }

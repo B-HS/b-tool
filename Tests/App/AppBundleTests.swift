@@ -6,7 +6,7 @@ final class AppBundleTests: XCTestCase {
 
     func testBundleMatchesProjectDefaults() throws {
         let info = try XCTUnwrap(Bundle.main.infoDictionary)
-        XCTAssertEqual(Bundle.main.bundleIdentifier, "com.bhs.btool")
+        XCTAssertEqual(Bundle.main.bundleIdentifier, "com.bhs.btool.dev")
         XCTAssertEqual(info["LSUIElement"] as? Bool, true)
         XCTAssertEqual(info["LSMinimumSystemVersion"] as? String, "26.0")
         let version = try XCTUnwrap(info["CFBundleShortVersionString"] as? String)

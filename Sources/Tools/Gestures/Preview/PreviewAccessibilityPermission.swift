@@ -4,6 +4,7 @@ import Observation
 @Observable
 final class PreviewAccessibilityPermission: AccessibilityPermissionControlling {
     var state: AccessibilityPermissionState
+    var hasRequestedAccess = false
     private(set) var refreshCount = 0
 
     init(state: AccessibilityPermissionState) {
@@ -16,5 +17,5 @@ final class PreviewAccessibilityPermission: AccessibilityPermissionControlling {
 
     func requestAccess() {}
 
-    func openSystemSettings() {}
+    func registerAgain() {}
 }

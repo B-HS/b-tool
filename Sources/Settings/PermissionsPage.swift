@@ -11,8 +11,15 @@ struct PermissionsPage: View {
                     hint: "제스처, 창 전환, 창 배치에 필요합니다. AI 사용량 패널을 Dock 에 정확히 붙일 때도 씁니다.",
                     isGranted: hub.permission.state == .granted
                 ) {
-                    Button("권한 요청…") { hub.permission.requestAccess() }.buttonStyle(.box(.strong))
-                    Button("설정 열기") { hub.permission.openSystemSettings() }.buttonStyle(.box())
+                    Button("허용하기") { hub.permission.requestAccess() }.buttonStyle(.box(.strong))
+                }
+                if hub.permission.state == .notGranted, hub.permission.hasRequestedAccess {
+                    SettingsRow(
+                        "시스템 설정에서 켰는데도 그대로인가요?",
+                        hint: "켜 둔 기록이 지금 b-tool 과 맞지 않을 때 생깁니다. 기록을 지우고 다시 요청하니, 열리는 설정에서 b-tool 을 한 번 더 켜세요."
+                    ) {
+                        Button("다시 등록") { hub.permission.registerAgain() }.buttonStyle(.box())
+                    }
                 }
             }
             SettingsSection("쓰는 기능에 따라") {

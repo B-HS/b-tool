@@ -11,7 +11,11 @@ final class AccessibilityPermissionMonitor: AccessibilityPermissionControlling {
         string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
     )
 
+    private static let requestedKey = "hub.didRequestAccessibility"
+    private static let resetToolURL = URL(filePath: "/usr/bin/tccutil")
+
     private(set) var state = AccessibilityPermissionState.notGranted
+    private(set) var hasRequestedAccess = UserDefaults.standard.bool(forKey: requestedKey)
 
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var activationTask: Task<Void, Never>?
@@ -24,10 +28,34 @@ final class AccessibilityPermissionMonitor: AccessibilityPermissionControlling {
 
     func requestAccess() {
         AXIsProcessTrustedWithOptions([Self.promptOptionKey: true] as CFDictionary)
+        if hasRequestedAccess {
+            openSystemSettings()
+        }
+        hasRequestedAccess = true
+        UserDefaults.standard.set(true, forKey: Self.requestedKey)
         refresh()
     }
 
-    func openSystemSettings() {
+    func registerAgain() {
+        guard let bundleIdentifier = Bundle.main.bundleIdentifier else {
+            return
+        }
+        let reset = Process()
+        reset.executableURL = Self.resetToolURL
+        reset.arguments = ["reset", "Accessibility", bundleIdentifier]
+        reset.terminationHandler = { [weak self] _ in
+            Task { @MainActor in
+                self?.requestAccess()
+            }
+        }
+        do {
+            try reset.run()
+        } catch {
+            requestAccess()
+        }
+    }
+
+    private func openSystemSettings() {
         guard let settingsURL = Self.settingsURL else {
             return
         }

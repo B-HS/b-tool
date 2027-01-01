@@ -36,10 +36,14 @@ protocol GestureRuntimeControlling: AnyObject, Observable {
 @MainActor
 protocol AccessibilityPermissionControlling: AnyObject, Observable {
     var state: AccessibilityPermissionState { get }
+    /// Whether the user has asked for access before, so a missing permission may be a stale entry.
+    var hasRequestedAccess: Bool { get }
     func refresh()
-    /// Shows the system prompt. Call only from an explicit user action.
+    /// Shows the system prompt, and System Settings when it was shown before. Call only from an explicit user action.
     func requestAccess()
-    func openSystemSettings()
+    /// Removes the entry that System Settings keeps for the app and asks again. An entry made for a copy
+    /// with another signature stays switched on there but is not applied to this one.
+    func registerAgain()
 }
 
 /// Login item registration. Implemented by the system track.
