@@ -197,6 +197,9 @@ final class ThumbnailStore {
         configuration.width = Int(request.pixelSize.width)
         configuration.height = Int(request.pixelSize.height)
         configuration.scalesToFit = true
+        configuration.preservesAspectRatio = false
+        configuration.pixelFormat = kCVPixelFormatType_32BGRA
+        configuration.shouldBeOpaque = false
         configuration.backgroundColor = .clear
         configuration.ignoreShadowsSingleWindow = true
         configuration.showsCursor = false
