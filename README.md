@@ -28,7 +28,7 @@
 | Screen Lock | Locks the screen while the Mac keeps working | on-going-lock |
 | Window Corners | Square or rounder corners for the windows of all apps (macOS 26.4+) | new |
 
-Each tool can be turned off on its own. Shortcuts of all tools are checked against each other, and everything but the emergency unlock pauses while the screen is locked. Korean, English and Japanese UI.
+Each tool can be turned off on its own. Shortcuts of all tools are checked against each other, and everything but an emergency unlock you choose yourself pauses while the screen is locked. Korean, English and Japanese UI.
 
 ## Install
 
@@ -71,5 +71,9 @@ Run the Release workflow. It tests, signs, notarizes and creates a draft release
 - Per-app volume needs the bundled audio driver and an administrator password.
 - The screen lock is not a replacement for the macOS lock screen.
 - Automatic updates are not included.
+
+## License
+
+[MIT](LICENSE). The audio driver uses [libASPL](https://github.com/gavv/libASPL) (MIT). Pretendard and JetBrains Mono are under the SIL Open Font License 1.1. Their licenses are inside the app.
 
 Design follows [Sharpening](https://github.com/B-HS/Sharpening). Structure and decisions are in [docs/memory/b-tool-architecture.md](docs/memory/b-tool-architecture.md) (Korean).

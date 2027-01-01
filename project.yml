@@ -37,6 +37,8 @@ targets:
       - path: Sources/Resources/Fonts
         type: folder
         buildPhase: resources
+      - path: Driver/LICENSE-libASPL.txt
+        buildPhase: resources
     dependencies:
       - package: GestureKit
         product: GestureCore
