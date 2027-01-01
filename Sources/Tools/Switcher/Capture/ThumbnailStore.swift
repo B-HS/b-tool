@@ -85,8 +85,7 @@ final class ThumbnailStore {
 
     private struct CaptureRequest {
         let id: WindowID
-        let pointSize: CGSize
-        let scale: CGFloat
+        let pixelSize: CGSize
         let fingerprint: WindowFingerprint
     }
 
@@ -114,9 +113,9 @@ final class ThumbnailStore {
     }
 
     func requestThumbnails(for ids: [WindowID], pointSize: CGSize, scale: CGFloat) {
-        let pixelSize = NSSize(width: max(1, Int(pointSize.width * scale)), height: max(1, Int(pointSize.height * scale)))
         for id in ids {
             guard let window = scWindows[id] else { continue }
+            let pixelSize = Self.pixelSize(of: window.frame.size, fitting: pointSize, scale: scale)
             let fingerprint = Self.fingerprint(for: window)
             if images[id]?.size != pixelSize || fingerprints[id] != fingerprint {
                 images.removeValue(forKey: id)
@@ -127,8 +126,7 @@ final class ThumbnailStore {
             pending.append(
                 CaptureRequest(
                     id: id,
-                    pointSize: pointSize,
-                    scale: scale,
+                    pixelSize: pixelSize,
                     fingerprint: fingerprint
                 )
             )
@@ -196,9 +194,10 @@ final class ThumbnailStore {
         guard !Task.isCancelled, let window = scWindows[request.id] else { return nil }
 
         let configuration = SCStreamConfiguration()
-        configuration.width = max(1, Int(request.pointSize.width * request.scale))
-        configuration.height = max(1, Int(request.pointSize.height * request.scale))
+        configuration.width = Int(request.pixelSize.width)
+        configuration.height = Int(request.pixelSize.height)
         configuration.scalesToFit = true
+        configuration.backgroundColor = .clear
         configuration.ignoreShadowsSingleWindow = true
         configuration.showsCursor = false
         configuration.queueDepth = 1
@@ -235,6 +234,15 @@ final class ThumbnailStore {
             }
             return nil
         }
+    }
+
+    /// The pixels to capture so that the picture keeps the shape of its window and needs no bars around it.
+    nonisolated static func pixelSize(of window: CGSize, fitting cell: CGSize, scale: CGFloat) -> CGSize {
+        guard window.width > 0, window.height > 0 else {
+            return CGSize(width: max(1, (cell.width * scale).rounded()), height: max(1, (cell.height * scale).rounded()))
+        }
+        let ratio = min(cell.width / window.width, cell.height / window.height) * scale
+        return CGSize(width: max(1, (window.width * ratio).rounded()), height: max(1, (window.height * ratio).rounded()))
     }
 
     private static func fingerprint(for window: SCWindow) -> WindowFingerprint {
