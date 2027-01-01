@@ -102,21 +102,27 @@ jobs:
       - name: Check version policy
         run: bash Scripts/check-version.sh
 
-      - name: Test GestureKit package
-        run: swift test --package-path Packages/GestureKit
+      - name: Check strings
+        run: python3 Scripts/check-strings.py
+
+      - name: Test packages
+        run: |
+          swift test --package-path Packages/GestureKit
+          swift test --package-path Packages/ToolCores
+          swift run --package-path Packages/ToolCores UsageSelfTest
 
       - name: Generate project
         run: xcodegen generate --spec project.yml
 
       - name: Build Debug
         run: |
-          xcodebuild -project FourGesture.xcodeproj -scheme FourGesture \
+          xcodebuild -project BTool.xcodeproj -scheme BTool \
             -configuration Debug -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO build
 
       - name: Test app
         run: |
-          xcodebuild -project FourGesture.xcodeproj -scheme FourGesture \
+          xcodebuild -project BTool.xcodeproj -scheme BTool \
             -configuration Debug -derivedDataPath build \
             -destination 'platform=macOS' test
 
@@ -177,12 +183,17 @@ jobs:
 
           echo "identity=$IDENTITY" >> "$GITHUB_OUTPUT"
 
+      - name: Build audio driver
+        env:
+          CODESIGN_ID: ${{ steps.sign.outputs.identity }}
+        run: ./Scripts/build-driver.sh
+
       - name: Build release app
         env:
           VERSION: ${{ steps.version.outputs.version }}
           BUILD: ${{ steps.version.outputs.build }}
         run: |
-          xcodebuild -project FourGesture.xcodeproj -scheme FourGesture \
+          xcodebuild -project BTool.xcodeproj -scheme BTool \
             -configuration Release -derivedDataPath build \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
             CODE_SIGNING_ALLOWED=NO build
@@ -191,14 +202,7 @@ jobs:
         env:
           IDENTITY: ${{ steps.sign.outputs.identity }}
         run: |
-          APP="build/Build/Products/Release/FourGesture.app"
-          if [ -n "$IDENTITY" ]; then
-            codesign --force --deep --options runtime --timestamp \
-              --sign "$IDENTITY" "$APP"
-          else
-            codesign --force --deep --sign - "$APP"
-          fi
-          codesign --verify --deep --strict --verbose=2 "$APP"
+          ./Scripts/sign-app.sh "build/Build/Products/Release/b-tool.app" "${IDENTITY:--}"
 
       - name: Notarize
         env:
@@ -212,16 +216,16 @@ jobs:
             exit 0
           fi
           KEYCHAIN="$RUNNER_TEMP/app-signing.keychain-db"
-          xcrun notarytool store-credentials "fourgesture-ci" \
+          xcrun notarytool store-credentials "btool-ci" \
             --keychain "$KEYCHAIN" \
             --apple-id "$APPLE_ID" \
             --team-id "$APPLE_TEAM_ID" \
             --password "$APPLE_APP_PASSWORD"
-          APP="build/Build/Products/Release/FourGesture.app"
+          APP="build/Build/Products/Release/b-tool.app"
           ZIP="$RUNNER_TEMP/notarize.zip"
           ditto -c -k --keepParent "$APP" "$ZIP"
           RESULT=$(xcrun notarytool submit "$ZIP" \
-            --keychain "$KEYCHAIN" --keychain-profile "fourgesture-ci" \
+            --keychain "$KEYCHAIN" --keychain-profile "btool-ci" \
             --wait --output-format json)
           echo "$RESULT"
           STATUS=$(echo "$RESULT" | plutil -extract status raw -o - - 2>/dev/null || echo "")
@@ -229,7 +233,7 @@ jobs:
           if [ "$STATUS" != "Accepted" ]; then
             echo "::error::Notarization status: $STATUS"
             [ -n "$SUB_ID" ] && xcrun notarytool log "$SUB_ID" \
-              --keychain "$KEYCHAIN" --keychain-profile "fourgesture-ci" || true
+              --keychain "$KEYCHAIN" --keychain-profile "btool-ci" || true
             exit 1
           fi
           xcrun stapler staple "$APP"
@@ -240,8 +244,8 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           cd build/Build/Products/Release
-          ditto -c -k --keepParent "FourGesture.app" "FourGesture-$VERSION.zip"
-          shasum -a 256 "FourGesture-$VERSION.zip" > "FourGesture-$VERSION.zip.sha256"
+          ditto -c -k --keepParent "b-tool.app" "b-tool-$VERSION.zip"
+          shasum -a 256 "b-tool-$VERSION.zip" > "b-tool-$VERSION.zip.sha256"
 
       - name: Generate changelog
         id: changelog
@@ -250,7 +254,7 @@ jobs:
           PREVIOUS: ${{ steps.version.outputs.previous }}
         run: |
           NOTES_FILE="docs/release-notes/v$VERSION.md"
-          CHECKSUM_FILE="build/Build/Products/Release/FourGesture-$VERSION.zip.sha256"
+          CHECKSUM_FILE="build/Build/Products/Release/b-tool-$VERSION.zip.sha256"
           CHECKSUM="$(awk '{print $1}' "$CHECKSUM_FILE")"
 
           if [ -f "$NOTES_FILE" ]; then
@@ -268,34 +272,13 @@ jobs:
             fi
 
             BODY="$(cat <<STATIC
-          FourGesture is a macOS 26+ menu bar app that brings Jitouch-style trackpad gestures to current macOS. It reads raw multitouch input through the private MultitouchSupport framework.
-
-          ## Highlights
-
-          - Trackpad gestures: One-Fix and Two-Fix combinations, three- and four-finger taps, clicks, swipes and pinches, Pinky-To-Index sequences, and left/right side scroll.
-          - Character gestures drawn with one or two fingers (off by default).
-          - Per-app gesture bindings with a global fallback.
-          - Built-in actions (tabs, windows, Mission Control, media keys, and more), keyboard shortcuts, and opening files, websites, or apps.
-          - Move / Resize and Auto Scroll modes.
-          - Warnings when a gesture conflicts with a macOS trackpad setting.
-          - Launch at login. Korean, English, and Japanese UI.
-
           ## Installation
 
-          1. Download \`FourGesture-$VERSION.zip\`.
-          2. Move \`FourGesture.app\` to \`/Applications\`.
+          1. Download \`b-tool-$VERSION.zip\`.
+          2. Move \`b-tool.app\` to \`/Applications\`.
           3. Open the app and allow it in System Settings > Privacy & Security > Accessibility.
 
-          If this build is ad-hoc signed, macOS blocks the first launch: open System Settings > Privacy & Security and click Open Anyway. After updating an ad-hoc signed build, remove FourGesture from the Accessibility list and add it again if the permission shows as not allowed.
-
-          ## Permissions
-
-          FourGesture needs the Accessibility permission to observe clicks, post keyboard and mouse events, and move windows. Without it, the settings window opens at launch with a Request Access button. Quit FourGesture before turning the permission off. If Settings > General never shows touch input while you use the trackpad, check System Settings > Privacy & Security > Input Monitoring.
-
-          ## Requirements
-
-          - macOS 26.0 or later
-          - A built-in trackpad or Magic Trackpad
+          Requires macOS 26.0 or later on Apple Silicon.
 
           ## Changes
 
@@ -303,23 +286,12 @@ jobs:
 
           ## Artifacts
 
-          - \`FourGesture-$VERSION.zip\` — $SIGNED_NOTE
-          - \`FourGesture-$VERSION.zip.sha256\` — checksum
-
-          SHA256:
+          - \`b-tool-$VERSION.zip\` — $SIGNED_NOTE
+          - \`b-tool-$VERSION.zip.sha256\` — checksum
 
           \`\`\`text
-          $CHECKSUM  FourGesture-$VERSION.zip
+          $CHECKSUM  b-tool-$VERSION.zip
           \`\`\`
-
-          ## Known Limitations
-
-          - Gestures have been tested only with synthetic touch frames. Coordinate direction, touch states, and timing and distance thresholds are not yet verified or tuned on a real trackpad.
-          - The private MultitouchSupport framework may change between macOS releases. The app is not App Store compatible.
-          - macOS system gestures cannot be suppressed. Turn off conflicting trackpad gestures in System Settings.
-          - AppleScript files that control other apps are not supported.
-          - Magic Mouse gestures and automatic updates are not included.
-          - The app is not sandboxed; distribution uses Developer ID.
 
           > Draft release. Test the app before publishing.
           STATIC
@@ -336,13 +308,13 @@ jobs:
         uses: softprops/action-gh-release@c95fe1489396fe8a9eb87c0abf8aa5b2ef267fda # v2.2.1
         with:
           tag_name: v${{ steps.version.outputs.version }}
-          name: FourGesture v${{ steps.version.outputs.version }}
+          name: b-tool v${{ steps.version.outputs.version }}
           body: ${{ steps.changelog.outputs.body }}
           draft: true
           prerelease: false
           files: |
-            build/Build/Products/Release/FourGesture-${{ steps.version.outputs.version }}.zip
-            build/Build/Products/Release/FourGesture-${{ steps.version.outputs.version }}.zip.sha256
+            build/Build/Products/Release/b-tool-${{ steps.version.outputs.version }}.zip
+            build/Build/Products/Release/b-tool-${{ steps.version.outputs.version }}.zip.sha256
 
       - name: Clean up keychain
         if: always()

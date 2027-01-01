@@ -3,69 +3,88 @@ import SwiftUI
 
 @MainActor
 final class SettingsWindowController: NSObject, NSWindowDelegate {
-    private let model: AppModel
-    private var window: NSWindow?
-    private var selectedTabIndex = 0
+    private static let contentSize = NSSize(width: 940, height: 660)
+    private static let minimumSize = NSSize(width: 860, height: 560)
+    private static let frameName = "b-tool.settings"
+    private static let firstButtonInset: CGFloat = 14
+    private static let buttonSpacing: CGFloat = 20
 
-    init(model: AppModel) {
-        self.model = model
+    private let hub: ToolHub
+    private var window: NSWindow?
+
+    init(hub: ToolHub) {
+        self.hub = hub
     }
 
     func show() {
         let window = loadWindow()
+        hub.privacy.refresh()
+        hub.corners.refresh()
+        NSApplication.shared.activate(ignoringOtherApps: true)
         if !window.isVisible {
-            window.center()
+            window.makeFirstResponder(nil)
         }
-        NSApplication.shared.activate()
         window.makeKeyAndOrderFront(nil)
+        placeWindowButtons()
     }
 
     func loadWindow() -> NSWindow {
         if let window {
             return window
         }
-        let window = makeWindow()
+        let controller = NSHostingController(rootView: SettingsView().hubEnvironment(hub))
+        controller.sizingOptions = []
+        let window = NSWindow(contentViewController: controller)
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        window.title = String(localized: "b-tool 설정")
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isReleasedWhenClosed = false
+        window.contentMinSize = Self.minimumSize
+        window.setContentSize(Self.contentSize)
+        window.center()
+        window.setFrameAutosaveName(Self.frameName)
+        window.delegate = self
         self.window = window
+        placeWindowButtons()
         return window
     }
 
-    func select(_ tab: SettingsTab) {
-        selectedTabIndex = SettingsTab.allCases.firstIndex(of: tab) ?? 0
-        tabViewController?.selectedTabViewItemIndex = selectedTabIndex
+    func windowDidResize(_ notification: Notification) {
+        placeWindowButtons()
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        hub.privacy.refresh()
+        hub.corners.refresh()
+        hub.launchAtLogin.refresh()
+        placeWindowButtons()
     }
 
     func windowWillClose(_ notification: Notification) {
-        selectedTabIndex = tabViewController?.selectedTabViewItemIndex ?? selectedTabIndex
-        Task { @MainActor [weak self] in
-            guard let self, self.window?.isVisible != true else {
-                return
-            }
-            self.window = nil
-        }
+        hub.hotkeys.setRecording(false)
+        hub.sound.store.flush()
     }
 
-    private var tabViewController: NSTabViewController? {
-        window?.contentViewController as? NSTabViewController
-    }
-
-    private func makeWindow() -> NSWindow {
-        let tabViewController = NSTabViewController()
-        tabViewController.tabStyle = .toolbar
-        for tab in SettingsTab.allCases {
-            let hostingController = NSHostingController(rootView: SettingsTabView(tab: tab).environment(model))
-            hostingController.sizingOptions = .preferredContentSize
-            hostingController.title = tab.localizedTitle
-            let item = NSTabViewItem(viewController: hostingController)
-            item.label = tab.localizedTitle
-            item.image = NSImage(systemSymbolName: tab.symbolName, accessibilityDescription: tab.localizedTitle)
-            tabViewController.addTabViewItem(item)
+    private func placeWindowButtons() {
+        guard let window else {
+            return
         }
-        tabViewController.selectedTabViewItemIndex = selectedTabIndex
-        let window = NSWindow(contentViewController: tabViewController)
-        window.styleMask = [.titled, .closable]
-        window.toolbarStyle = .preference
-        window.isReleasedWhenClosed = false
-        window.delegate = self
-        return window
+        let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap(window.standardWindowButton)
+        guard let container = buttons.first?.superview?.superview else {
+            return
+        }
+        container.frame = NSRect(
+            x: 0,
+            y: window.frame.height - Metric.header,
+            width: window.frame.width,
+            height: Metric.header
+        )
+        for (index, button) in buttons.enumerated() {
+            button.setFrameOrigin(NSPoint(
+                x: Self.firstButtonInset + CGFloat(index) * Self.buttonSpacing,
+                y: (Metric.header - button.frame.height) / 2
+            ))
+        }
     }
 }

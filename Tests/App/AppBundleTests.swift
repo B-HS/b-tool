@@ -1,12 +1,12 @@
 import XCTest
-@testable import FourGesture
+@testable import BTool
 
 final class AppBundleTests: XCTestCase {
     private static let forbiddenVersionDigit = "4"
 
     func testBundleMatchesProjectDefaults() throws {
         let info = try XCTUnwrap(Bundle.main.infoDictionary)
-        XCTAssertEqual(Bundle.main.bundleIdentifier, "com.bhs.fourgesture")
+        XCTAssertEqual(Bundle.main.bundleIdentifier, "com.bhs.btool")
         XCTAssertEqual(info["LSUIElement"] as? Bool, true)
         XCTAssertEqual(info["LSMinimumSystemVersion"] as? String, "26.0")
         let version = try XCTUnwrap(info["CFBundleShortVersionString"] as? String)

@@ -21,7 +21,7 @@ public enum ClickConversion: String, Hashable, Sendable, Codable {
     case commandLeft
 }
 
-/// Actions FourGesture implements itself. `allCases` is in menu order. Raw values are persisted.
+/// Actions the app implements itself. `allCases` is in menu order. Raw values are persisted.
 public enum BuiltInAction: String, Hashable, Sendable, Codable, CaseIterable {
     case previousTab
     case nextTab
@@ -44,6 +44,20 @@ public enum BuiltInAction: String, Hashable, Sendable, Codable, CaseIterable {
     case maximize
     case maximizeLeft
     case maximizeRight
+    case maximizeTop
+    case maximizeBottom
+    case maximizeCenter
+    case quarterTopLeft
+    case quarterTopRight
+    case quarterBottomLeft
+    case quarterBottomRight
+    case almostMaximize
+    case maximizeHeight
+    case enlargeWindow
+    case shrinkWindow
+    case centerWindow
+    case moveToNextDisplay
+    case moveToPreviousDisplay
     case unmaximize
     case showDesktop
     case missionControl
@@ -74,7 +88,10 @@ public enum BuiltInAction: String, Hashable, Sendable, Codable, CaseIterable {
             .tab
         case .new, .open, .save, .copy, .paste:
             .editing
-        case .fullScreen, .minimize, .zoom, .maximize, .maximizeLeft, .maximizeRight, .unmaximize:
+        case .fullScreen, .minimize, .zoom, .maximize, .maximizeLeft, .maximizeRight, .maximizeTop, .maximizeBottom,
+             .maximizeCenter, .quarterTopLeft, .quarterTopRight, .quarterBottomLeft, .quarterBottomRight, .almostMaximize,
+             .maximizeHeight, .enlargeWindow, .shrinkWindow, .centerWindow, .moveToNextDisplay, .moveToPreviousDisplay,
+             .unmaximize:
             .window
         case .showDesktop, .missionControl, .launchpad, .applicationWindows, .applicationSwitcher:
             .system

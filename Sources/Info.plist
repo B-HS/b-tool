@@ -31,7 +31,11 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>Copyright 2026 FourGesture</string>
+	<string>Copyright 2026 B-HS</string>
+	<key>ATSApplicationFontsPath</key>
+	<string>Fonts</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>앱별 볼륨을 쓸 때 가상 오디오 장치의 소리를 읽습니다. 실제 마이크는 듣지 않습니다.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSSupportsAutomaticGraphicsSwitching</key>

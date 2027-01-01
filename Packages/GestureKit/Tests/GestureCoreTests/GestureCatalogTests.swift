@@ -44,7 +44,7 @@ final class GestureCatalogTests: XCTestCase {
     }
 
     func testBuiltInActionCatalog() {
-        XCTAssertEqual(BuiltInAction.allCases.count, 43)
+        XCTAssertEqual(BuiltInAction.allCases.count, 57)
         XCTAssertEqual(Set(BuiltInAction.allCases.filter(\.isModeAction)), [.moveResize, .autoScroll])
         let conversions = BuiltInAction.allCases.compactMap(\.clickConversion)
         XCTAssertEqual(Set(conversions), [.left, .middle, .right, .commandLeft])

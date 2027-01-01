@@ -37,8 +37,17 @@ jobs:
       - name: Check version policy
         run: bash Scripts/check-version.sh
 
-      - name: Test GestureKit package
-        run: swift test --package-path Packages/GestureKit
+      - name: Check strings
+        run: python3 Scripts/check-strings.py
+
+      - name: Test packages
+        run: |
+          swift test --package-path Packages/GestureKit
+          swift test --package-path Packages/ToolCores
+          swift run --package-path Packages/ToolCores UsageSelfTest
+
+      - name: Build audio driver
+        run: ./Scripts/build-driver.sh
 
       - name: Generate project
         run: xcodegen generate --spec project.yml
@@ -47,18 +56,18 @@ jobs:
         uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # v4.2.0
         with:
           path: build
-          key: ${{ runner.os }}-xcode-${{ hashFiles('project.yml', 'Sources/**', 'Tests/**', 'Packages/GestureKit/Package.swift', 'Packages/GestureKit/Sources/**', 'Packages/GestureKit/Tests/**') }}
+          key: ${{ runner.os }}-xcode-${{ hashFiles('project.yml', 'Sources/**', 'Tests/**', 'Packages/**') }}
           restore-keys: |
             ${{ runner.os }}-xcode-
 
       - name: Build
         run: |
-          xcodebuild -project FourGesture.xcodeproj -scheme FourGesture \
+          xcodebuild -project BTool.xcodeproj -scheme BTool \
             -configuration Debug -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO build
 
       - name: Test
         run: |
-          xcodebuild -project FourGesture.xcodeproj -scheme FourGesture \
+          xcodebuild -project BTool.xcodeproj -scheme BTool \
             -configuration Debug -derivedDataPath build \
             -destination 'platform=macOS' test

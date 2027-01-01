@@ -2,8 +2,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-APP_NAME="FourGesture"
-LOG_SUBSYSTEM="com.bhs.fourgesture"
+APP_NAME="b-tool"
+PROJECT="BTool"
+LOG_SUBSYSTEM="com.bhs.btool"
 DERIVED_DATA="$ROOT/build"
 POLL_INTERVAL_SECONDS=0.2
 QUIT_TIMEOUT_POLLS=25
@@ -12,11 +13,11 @@ LAUNCH_TIMEOUT_POLLS=50
 CONFIGURATION="Debug"
 SHOULD_BUILD=true
 SHOULD_STREAM_LOGS=false
-SIGN_IDENTITY="${FOURGESTURE_SIGN_IDENTITY:-}"
+SIGN_IDENTITY="${BTOOL_SIGN_IDENTITY:-}"
 
 usage() {
     echo "사용법: ./start.sh [옵션]"
-    echo "  FourGesture 를 빌드하고, 실행 중인 사본을 끝낸 뒤 새 빌드를 연다."
+    echo "  b-tool 을 빌드하고, 실행 중인 사본을 끝낸 뒤 새 빌드를 연다."
     echo ""
     echo "  --release    Release 빌드로 실행한다 (기본은 Debug)"
     echo "  --no-build   빌드와 서명을 건너뛰고 이미 있는 앱을 다시 연다"
@@ -27,7 +28,7 @@ usage() {
     echo "  서명: 키체인에 Developer ID Application 또는 Apple Development 인증서가 있으면 그것으로 서명한다."
     echo "    이때는 다시 빌드해도 손쉬운 사용 권한이 유지된다. 없으면 ad-hoc 으로 서명하고,"
     echo "    빌드할 때마다 시스템 설정에서 권한을 지웠다가 다시 줘야 한다."
-    echo "    FOURGESTURE_SIGN_IDENTITY 로 인증서 이름을 직접 정할 수 있다."
+    echo "    BTOOL_SIGN_IDENTITY 로 인증서 이름을 직접 정할 수 있다."
     echo "  산출물: build/Build/Products/<구성>/$APP_NAME.app"
 }
 
@@ -73,20 +74,23 @@ if [ "$SHOULD_BUILD" = true ]; then
         SIGN_IDENTITY="${SIGN_IDENTITY:--}"
     fi
 
+    if [ ! -d "$ROOT/Driver/build/VSLightAudioDriver.driver" ]; then
+        echo "오디오 드라이버 빌드"
+        "$ROOT/Scripts/build-driver.sh" >/dev/null
+    fi
     echo "빌드: $CONFIGURATION"
     xcodegen generate --spec "$ROOT/project.yml" --quiet
-    xcodebuild -project "$ROOT/$APP_NAME.xcodeproj" -scheme "$APP_NAME" \
+    xcodebuild -project "$ROOT/$PROJECT.xcodeproj" -scheme "$PROJECT" \
         -configuration "$CONFIGURATION" -derivedDataPath "$DERIVED_DATA" \
         -destination "platform=macOS,arch=$(uname -m)" \
         CODE_SIGNING_ALLOWED=NO -quiet build
 
     if [ "$SIGN_IDENTITY" = "-" ]; then
         echo "서명: ad-hoc (손쉬운 사용 권한을 지웠다가 다시 줘야 한다)"
-        codesign --force --deep --sign - "$APP"
     else
         echo "서명: ${SIGN_IDENTITY%%:*}"
-        codesign --force --deep --options runtime --timestamp=none --sign "$SIGN_IDENTITY" "$APP"
     fi
+    "$ROOT/Scripts/sign-app.sh" "$APP" "$SIGN_IDENTITY" --timestamp=none
 fi
 
 if [ ! -x "$EXECUTABLE" ]; then

@@ -1,52 +1,61 @@
 import AppKit
-import GestureCore
-import GestureEngine
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model: AppModel
-    private lazy var settingsWindow = SettingsWindowController(model: model)
-
-    override init() {
-        let overlay = GestureFeedbackOverlay()
-        let model = AppModel(services: AppServices(
-            settings: JSONSettingsStore(),
-            runtime: GestureRuntime(presenter: overlay) { configuration in
-                TrackpadGestureRecognizer(configuration: configuration)
-            },
-            permission: AccessibilityPermissionMonitor(),
-            launchAtLogin: LaunchAtLoginController()
-        ))
-        overlay.showsStrokes = { [weak model] in
-            model?.settings.characterRecognition.showsStrokes ?? true
-        }
-        self.model = model
-        super.init()
-    }
+    private(set) var hub: ToolHub?
+    private var statusItem: StatusItemController?
+    private var settingsWindow: SettingsWindowController?
+    private var rotationWindow: RotationConfirmationWindow?
+    private let gestureOverlay = GestureFeedbackOverlay()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let context = AppLaunchContext.current
-        if context == .application, let runningInstance = Self.otherRunningInstance {
+        guard AppLaunchContext.current == .application else {
+            return
+        }
+        if let runningInstance = Self.otherRunningInstance {
             reopen(runningInstance)
             return
         }
-        model.launch(in: context)
-        if model.needsSettingsWindowAfterLaunch(isLaunchedAsLoginItem: Self.isLaunchedAsLoginItem) {
-            showSettings()
+        _ = InterfaceLanguage.atLaunch
+        let isLoginItem = Self.isLaunchedAsLoginItem
+        let hub = ToolHub.live(presenter: gestureOverlay)
+        self.hub = hub
+        gestureOverlay.showsStrokes = { [weak hub] in hub?.gestures.settings.characterRecognition.showsStrokes ?? true }
+        settingsWindow = SettingsWindowController(hub: hub)
+        statusItem = StatusItemController(hub: hub)
+        rotationWindow = RotationConfirmationWindow(tool: hub.display)
+        hub.onOpenSettings = { [weak self] in
+            self?.statusItem?.closePanel()
+            self?.settingsWindow?.show()
+        }
+        hub.display.onConfirmationChange = { [weak self] in
+            self?.statusItem?.closePanel()
+            self?.rotationWindow?.update()
+        }
+        hub.launch()
+        if hub.needsAccessibility || (!hub.preferences.showsMenuBarIcon && !isLoginItem) {
+            hub.openSettings(hub.needsAccessibility ? .permissions : .general)
         }
     }
 
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         showSettings()
         return false
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        hub?.lock.isLocked == true ? .terminateCancel : .terminateNow
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
-        model.shutdown()
+        hub?.shutdown()
     }
 
     func showSettings() {
-        settingsWindow.show()
+        guard let hub else {
+            return
+        }
+        hub.openSettings(hub.route)
     }
 
     private func reopen(_ runningInstance: NSRunningApplication) {
