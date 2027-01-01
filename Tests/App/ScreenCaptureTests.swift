@@ -9,7 +9,7 @@ import XCTest
 final class ScreenCaptureTests: XCTestCase {
     private static let directoryKey = "BTOOL_UI_CAPTURE_DIRECTORY"
     private static let pageSize = CGSize(width: 732, height: 615)
-    private static let settleInterval: TimeInterval = 0.5
+    private static let settleInterval: TimeInterval = 0.2
 
     func testCaptureEveryScreen() async throws {
         guard let path = ProcessInfo.processInfo.environment[Self.directoryKey] else {
@@ -28,9 +28,9 @@ final class ScreenCaptureTests: XCTestCase {
                 try capture(view, named: "\(title)-\(name)", in: directory, hub: hub)
             }
             let window = SettingsWindowController(hub: hub).loadWindow()
-            for route in [SettingsRoute.general, .tool(.gestures), .tool(.corners)] {
+            for route in [SettingsRoute.general, .permissions, .about] + Tool.allCases.map(SettingsRoute.tool) {
                 hub.route = route
-                try capture(window, named: "0-window-\(route.symbol)-\(name)", in: directory)
+                try capture(window, named: "0-window-\(route.name)-\(name)", in: directory)
             }
             window.orderOut(nil)
         }
@@ -113,5 +113,16 @@ final class ScreenCaptureTests: XCTestCase {
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: bitmap)
         try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: directory.appending(path: "\(name).png"))
+    }
+}
+
+private extension SettingsRoute {
+    var name: String {
+        switch self {
+        case .general: "general"
+        case .permissions: "permissions"
+        case .tool(let tool): tool.rawValue
+        case .about: "about"
+        }
     }
 }

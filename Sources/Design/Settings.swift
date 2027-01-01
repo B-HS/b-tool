@@ -21,7 +21,7 @@ struct SettingsSection<Content: View>: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, Metric.side)
-            .frame(height: Metric.section)
+            .frame(height: Metric.section - Metric.line)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             Hairline()
@@ -47,9 +47,7 @@ struct SettingsRow<Control: View>: View {
                 SettingsWords(title: title, hint: hint)
                 control()
             }
-            .padding(.horizontal, Metric.side)
-            .padding(.vertical, Metric.gap)
-            .frame(minHeight: Metric.subBar)
+            .settingsRowFrame(hasHint: hint != nil)
             Hairline()
         }
         .background(.card)
@@ -89,9 +87,7 @@ struct SettingsToggle: View {
                 SettingsWords(title: title, hint: hint)
             }
             .toggleStyle(.boxSwitch)
-            .padding(.horizontal, Metric.side)
-            .padding(.vertical, Metric.gap)
-            .frame(minHeight: Metric.subBar)
+            .settingsRowFrame(hasHint: hint != nil)
             Hairline()
         }
         .background(.card)
@@ -168,5 +164,13 @@ struct PageScroll<Content: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Tone.background)
+    }
+}
+
+private extension View {
+    func settingsRowFrame(hasHint: Bool) -> some View {
+        padding(.horizontal, Metric.side)
+            .padding(.vertical, hasHint ? Metric.gap : 4)
+            .frame(minHeight: (hasHint ? Metric.settingsRowTall : Metric.subBar) - Metric.line)
     }
 }

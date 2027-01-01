@@ -32,14 +32,19 @@ private struct SoundGeneralTab: View {
         @Bindable var store = sound.store
         PageScroll {
             SettingsSection("볼륨") {
-                SettingsSlider(
-                    "지금 볼륨",
-                    hint: sound.audio.canSetVolume || !sound.isRunning ? nil : "이 장치는 Mac 에서 볼륨을 바꿀 수 없습니다.",
-                    value: Binding { sound.audio.volume } set: { sound.audio.setVolume($0) },
-                    in: 0...1,
-                    valueText: VolumeFormatter.percent(sound.audio.volume, decimals: store.settings.decimals)
-                )
-                .disabled(!sound.audio.canSetVolume)
+                if sound.isRunning, !sound.audio.canSetVolume {
+                    SettingsRow("지금 볼륨", hint: "이 장치는 Mac 에서 볼륨을 바꿀 수 없습니다.") {
+                        Text(verbatim: "–").text(.note, .regular, .mono).foregroundStyle(.mutedInk)
+                    }
+                } else {
+                    SettingsSlider(
+                        "지금 볼륨",
+                        value: Binding { sound.audio.volume } set: { sound.audio.setVolume($0) },
+                        in: 0...1,
+                        valueText: VolumeFormatter.percent(sound.audio.volume, decimals: store.settings.decimals)
+                    )
+                    .disabled(!sound.isRunning)
+                }
                 SettingsRow("소수점 자리", hint: "메뉴 막대와 패널에 보이는 숫자입니다.") {
                     Segments("소수점 자리", selection: $store.settings.decimals, choices: Self.decimalChoices.map {
                         Choice($0, .verbatim("\($0)"))

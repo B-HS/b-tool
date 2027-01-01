@@ -64,7 +64,7 @@ struct PageTabs<Value: Hashable>: View {
                 TabStrip(choices: choices, selection: $selection)
                 Spacer(minLength: 0)
             }
-            .frame(height: Metric.subBar - Metric.line)
+            .frame(height: Metric.section - Metric.line)
             .background(Tone.background)
             Hairline()
         }
@@ -78,22 +78,12 @@ private struct SettingsSidebar: View {
         VStack(spacing: 0) {
             Color.clear.frame(height: Metric.header - Metric.line).contentShape(.rect).gesture(WindowDragGesture())
             Hairline()
-            HStack {
-                Text(verbatim: "b-tool").text(.label, .semibold).foregroundStyle(.ink)
-                Spacer(minLength: 0)
-                Text(verbatim: AppVersion.short).text(.note, .regular, .mono).foregroundStyle(.mutedInk)
-            }
-            .padding(.horizontal, Metric.side)
-            .frame(height: Metric.subBar - Metric.line)
-            Hairline()
             ScrollView {
                 VStack(spacing: 0) {
                     row(.general)
-                    row(.permissions, needsAttention: hub.needsAccessibility)
-                    Hairline()
+                    row(.permissions, needsAttention: hub.needsAccessibility).overlay(alignment: .bottom) { Hairline() }
                     ForEach(Tool.allCases) { row(.tool($0)) }
-                    Hairline()
-                    row(.about)
+                    row(.about).overlay(alignment: .top) { Hairline() }
                 }
             }
             .scrollIndicators(.never)

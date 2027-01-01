@@ -32,7 +32,8 @@ struct AboutPage: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(20)
+            .padding(.horizontal, Metric.side)
+            .padding(.vertical, 20)
             .background(.card)
             Hairline()
             SettingsSection("이 앱") {

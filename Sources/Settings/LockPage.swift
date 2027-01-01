@@ -27,14 +27,14 @@ struct LockPage: View {
                 SettingsRow(tool.hasPassword ? "새 암호" : "암호") {
                     TextBox("새 암호", text: $password, isSecret: true).frame(width: Self.fieldWidth)
                 }
-                SettingsRow("한 번 더", hint: mismatchHint) {
-                    HStack(spacing: Metric.gap) {
-                        TextBox("한 번 더", text: $confirmation, isSecret: true, hasError: hasMismatch, onSubmit: save)
-                            .frame(width: Self.fieldWidth)
-                        Button(tool.hasPassword ? "바꾸기" : "정하기", action: save)
-                            .buttonStyle(.box(.strong))
-                            .disabled(!canSave)
-                    }
+                SettingsRow("한 번 더") {
+                    TextBox("한 번 더", text: $confirmation, isSecret: true, hasError: hasMismatch, onSubmit: save)
+                        .frame(width: Self.fieldWidth)
+                }
+                SettingsRow(saveHint) {
+                    Button(tool.hasPassword ? "암호 바꾸기" : "암호 정하기", action: save)
+                        .buttonStyle(.box(.strong))
+                        .disabled(!canSave)
                 }
             }
             SettingsSection("단축키") {
@@ -87,8 +87,11 @@ struct LockPage: View {
         !confirmation.isEmpty && !password.hasPrefix(confirmation) && password != confirmation
     }
 
-    private var mismatchHint: LocalizedStringResource? {
-        hasMismatch ? "두 암호가 다릅니다." : nil
+    private var saveHint: LocalizedStringResource {
+        if hasMismatch {
+            return "두 암호가 다릅니다."
+        }
+        return canSave ? "두 암호가 같습니다." : "같은 암호를 두 번 적으세요."
     }
 
     private var canSave: Bool {

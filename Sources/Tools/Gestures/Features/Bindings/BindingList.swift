@@ -83,7 +83,7 @@ struct BindingList<Gesture: BindingEditorGesture>: View {
             }
             .padding(.horizontal, Metric.side)
             .padding(.vertical, 6)
-            .frame(minHeight: Metric.subBar)
+            .frame(minHeight: Metric.subBar - Metric.line)
             Hairline()
         }
         .background(.card)

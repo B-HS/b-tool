@@ -12,7 +12,7 @@ struct SoundPanelSection: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: Metric.gap) {
-                OutputDeviceMenu(sound: sound)
+                OutputDeviceMenu(sound: sound, look: .ghost)
                 Spacer(minLength: 0)
                 IconButton(
                     sound.audio.isMuted ? "음소거 해제" : "음소거",
@@ -140,6 +140,7 @@ struct SoundPanelSection: View {
 
 struct OutputDeviceMenu: View {
     let sound: SoundModel
+    var look = ButtonLook.outline
 
     var body: some View {
         Menu {
@@ -161,7 +162,7 @@ struct OutputDeviceMenu: View {
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        .buttonStyle(.box(.ghost))
+        .buttonStyle(.box(look))
         .fixedSize()
     }
 

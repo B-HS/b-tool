@@ -60,8 +60,7 @@ struct DisplayRotationRow: View {
             }
             .padding(.leading, isCompact ? Metric.side + 30 : Metric.side)
             .padding(.trailing, Metric.side)
-            .frame(minHeight: Metric.subBar - Metric.line)
-            .padding(.vertical, isCompact ? 0 : 4)
+            .frame(height: (isCompact ? Metric.subBar : Metric.settingsRowTall) - Metric.line)
             Hairline()
         }
         .background(.card)

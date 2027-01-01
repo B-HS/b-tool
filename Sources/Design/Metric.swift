@@ -11,7 +11,7 @@ enum Metric {
     static let section: CGFloat = 36
     static let navRow: CGFloat = 36
     static let listRow: CGFloat = 36
-    static let listRowTall: CGFloat = 56
+    static let settingsRowTall: CGFloat = 46
     static let sidebar: CGFloat = 208
     static let accent: CGFloat = 4
     static let disabledOpacity = 0.4

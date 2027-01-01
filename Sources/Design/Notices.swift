@@ -91,6 +91,7 @@ struct KeyCaps: View {
             .font(.system(size: TextSize.note.rawValue, weight: .medium))
             .foregroundStyle(.mutedInk)
             .padding(.horizontal, 6)
+            .frame(minWidth: 24)
             .frame(height: 20)
             .overlay { RoundedRectangle(cornerRadius: Metric.radius).strokeBorder(.border) }
     }
