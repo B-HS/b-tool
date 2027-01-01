@@ -28,6 +28,7 @@ final class LockTool {
     private(set) var hasPassword: Bool
     private(set) var isPaused = false
     private(set) var shortcut: Shortcut
+    private(set) var emergencyShortcut: Shortcut?
     private(set) var failure: Failure?
 
     init(
@@ -52,8 +53,10 @@ final class LockTool {
             biometricAuth: biometricAuth
         )
         hasPassword = passwords.hasPassword()
-        let combo = store.load().lockHotkey
-        shortcut = Shortcut(keyCode: combo.keyCode, modifiers: combo.modifiers)
+        let settings = store.load()
+        shortcut = Shortcut(settings.lockHotkey)
+        emergencyShortcut = settings.unlockHotkey.map(Shortcut.init)
+        controller.emergencyCombo = settings.unlockHotkey
         controller.onStateChange = { [weak self] state in
             MainActor.assumeIsolated {
                 self?.update(for: state)
@@ -61,8 +64,8 @@ final class LockTool {
         }
     }
 
-    var emergencyShortcutText: String {
-        HotkeyCombo.emergencyUnlock.displayString
+    var emergencyShortcutFailure: String? {
+        emergencyShortcut == shortcut ? String(localized: "화면을 잠그는 단축키와 같습니다. 다른 키로 정하세요.") : nil
     }
 
     var shortcutFailure: String? {
@@ -131,9 +134,17 @@ final class LockTool {
     func setShortcut(_ shortcut: Shortcut) {
         self.shortcut = shortcut
         var settings = store.load()
-        settings.lockHotkey = HotkeyCombo(keyCode: shortcut.keyCode, modifiers: shortcut.modifiers)
+        settings.lockHotkey = HotkeyCombo(shortcut)
         store.save(settings)
         applyHotkey()
+    }
+
+    func setEmergencyShortcut(_ shortcut: Shortcut?) {
+        emergencyShortcut = shortcut
+        var settings = store.load()
+        settings.unlockHotkey = shortcut.map(HotkeyCombo.init)
+        store.save(settings)
+        controller.emergencyCombo = settings.unlockHotkey
     }
 
     private func applyHotkey() {
@@ -158,5 +169,17 @@ final class LockTool {
         }
         self.isLocked = isLocked
         onLockChange?(isLocked)
+    }
+}
+
+private extension Shortcut {
+    init(_ combo: HotkeyCombo) {
+        self.init(keyCode: combo.keyCode, modifiers: combo.modifiers)
+    }
+}
+
+private extension HotkeyCombo {
+    init(_ shortcut: Shortcut) {
+        self.init(keyCode: shortcut.keyCode, modifiers: shortcut.modifiers)
     }
 }

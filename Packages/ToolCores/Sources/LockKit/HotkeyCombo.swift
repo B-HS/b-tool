@@ -10,11 +10,6 @@ public struct HotkeyCombo: Equatable, Codable, Hashable {
         self.modifiers = modifiers
     }
 
-    public static let emergencyUnlock = HotkeyCombo(
-        keyCode: UInt32(kVK_ANSI_U),
-        modifiers: UInt32(cmdKey) | UInt32(controlKey) | UInt32(optionKey) | UInt32(shiftKey)
-    )
-
     public static let defaultLock = HotkeyCombo(
         keyCode: UInt32(kVK_ANSI_L),
         modifiers: UInt32(cmdKey) | UInt32(controlKey) | UInt32(optionKey)

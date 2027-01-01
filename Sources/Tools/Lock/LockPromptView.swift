@@ -70,7 +70,7 @@ struct LockPromptView: View {
                     .buttonStyle(.box(.ghost))
                 }
                 if model.showsEmergencyHint {
-                    Text("비상 해제: \(HotkeyCombo.emergencyUnlock.displayString)")
+                    Text("정해 둔 비상 해제 단축키로도 풀 수 있습니다.")
                         .text(.note)
                         .foregroundStyle(.mutedInk)
                 }

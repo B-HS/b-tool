@@ -5627,22 +5627,6 @@
         }
       }
     },
-    "비상 해제: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Emergency unlock: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "緊急解除: %@"
-          }
-        }
-      }
-    },
     "비우면 생략" : {
       "localizations" : {
         "en" : {
@@ -7291,18 +7275,18 @@
         }
       }
     },
-    "암호를 잊었을 때 씁니다. 암호 없이 풀리므로 다른 사람에게 알리지 마세요. 바꿀 수 없습니다." : {
+    "암호를 잊었을 때 암호 없이 푸는 단축키입니다. 키를 아는 사람은 누구나 풀 수 있으니 필요할 때만 정하세요." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For when you forget the password. It unlocks without one, so keep it to yourself. It cannot be changed."
+            "value" : "A shortcut that unlocks without the password, for when you forget it. Anyone who knows it can unlock, so set it only if you need it."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "パスワードを忘れたときに使います。パスワードなしで解除されるので、ほかの人に教えないでください。変更はできません。"
+            "value" : "パスワードを忘れたときに、パスワードなしで解除するショートカットです。知っている人は誰でも解除できるため、必要なときだけ決めてください。"
           }
         }
       }
@@ -9499,18 +9483,18 @@
         }
       }
     },
-    "잠근 동안에는 Mac 이 잠들지 않아 빌드와 다운로드가 계속됩니다. 제스처, 창 전환, 다른 단축키는 멈춥니다. macOS 의 잠금 화면만큼 안전하지는 않습니다." : {
+    "잠근 동안에는 Mac 이 잠들지 않아 빌드와 다운로드가 계속됩니다. 제스처, 창 전환, 다른 단축키는 멈춥니다. macOS 의 잠금 화면만큼 안전하지는 않습니다. 암호를 잊고 비상 해제도 없으면 전원 버튼을 길게 눌러 Mac 을 다시 켜야 합니다." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your Mac stays awake while locked, so builds and downloads keep going. Gestures, window switching and other shortcuts pause. It is not as secure as the macOS lock screen."
+            "value" : "Your Mac stays awake while locked, so builds and downloads keep going. Gestures, window switching and other shortcuts pause. It is not as secure as the macOS lock screen. If you forget the password and have no emergency unlock, hold the power button to restart the Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ロック中も Mac はスリープしないため、ビルドやダウンロードは続きます。ジェスチャ、ウインドウの切り替え、ほかのショートカットは止まります。macOS のロック画面ほど安全ではありません。"
+            "value" : "ロック中も Mac はスリープしないため、ビルドやダウンロードは続きます。ジェスチャ、ウインドウの切り替え、ほかのショートカットは止まります。macOS のロック画面ほど安全ではありません。パスワードを忘れて緊急解除もない場合は、電源ボタンを長押しして Mac を起動し直す必要があります。"
           }
         }
       }
@@ -9719,6 +9703,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "情報"
+          }
+        }
+      }
+    },
+    "정해 둔 비상 해제 단축키로도 풀 수 있습니다." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your emergency unlock shortcut also works."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定した緊急解除のショートカットでも解除できます。"
           }
         }
       }
@@ -12647,6 +12647,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "画面を回転できませんでした。"
+          }
+        }
+      }
+    },
+    "화면을 잠그는 단축키와 같습니다. 다른 키로 정하세요." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is the same as the lock shortcut. Choose another one."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面をロックするショートカットと同じです。別のキーにしてください。"
           }
         }
       }

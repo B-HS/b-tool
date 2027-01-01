@@ -24,7 +24,8 @@ final class LockControllerTests: XCTestCase {
             hotkeyManager: hotkeys,
             surface: surface,
             logger: logger,
-            biometricAuth: biometric
+            biometricAuth: biometric,
+            emergencyCombo: .emergencyUnlock
         )
     }
 
@@ -221,6 +222,16 @@ final class LockControllerTests: XCTestCase {
     }
 
     // MARK: - Emergency hint after 10 fails
+
+    func test_withoutAnEmergencyComboNothingIsRegisteredAndNoHintAppears() throws {
+        controller.emergencyCombo = nil
+        try passwords.setPassword("pw")
+        try controller.lock()
+        XCTAssertFalse(hotkeys.isRegistered(id: "screenlock.emergency"))
+        for _ in 0...LockController.failedAttemptsToRevealEmergencyHint { controller.attemptUnlock(with: "no") }
+        XCTAssertFalse(surface.emergencyHintVisible)
+        XCTAssertTrue(controller.attemptUnlock(with: "pw"))
+    }
 
     func test_emergencyHintHiddenByDefault() throws {
         try passwords.setPassword("pw")

@@ -37,7 +37,8 @@ public final class LockController {
     private let surface: LockSurfacing
     private let logger: Logging
     private let biometricAuth: BiometricAuthenticating?
-    private let emergencyCombo: HotkeyCombo
+    /// Unlocks without the password. `nil` means there is no such shortcut.
+    public var emergencyCombo: HotkeyCombo?
 
     private let emergencyID = "screenlock.emergency"
 
@@ -50,7 +51,7 @@ public final class LockController {
                 surface: LockSurfacing,
                 logger: Logging,
                 biometricAuth: BiometricAuthenticating? = nil,
-                emergencyCombo: HotkeyCombo = .emergencyUnlock) {
+                emergencyCombo: HotkeyCombo? = nil) {
         self.passwordStore = passwordStore
         self.sleepAsserter = sleepAsserter
         self.hotkeyManager = hotkeyManager
@@ -84,8 +85,10 @@ public final class LockController {
             throw LockError.sleepAssertionFailed
         }
         do {
-            try hotkeyManager.register(emergencyCombo, id: emergencyID) { [weak self] in
-                self?.emergencyUnlock(reason: .emergencyHotkey)
+            if let emergencyCombo {
+                try hotkeyManager.register(emergencyCombo, id: emergencyID) { [weak self] in
+                    self?.emergencyUnlock(reason: .emergencyHotkey)
+                }
             }
         } catch {
             logger.log("Emergency hotkey registration failed: \(error). Rolling back.")
@@ -120,7 +123,7 @@ public final class LockController {
         failedAttempts += 1
         surface.showError(.wrongPassword)
         logger.log("Failed unlock attempt #\(failedAttempts)")
-        if failedAttempts == Self.failedAttemptsToRevealEmergencyHint {
+        if emergencyCombo != nil, failedAttempts == Self.failedAttemptsToRevealEmergencyHint {
             surface.setEmergencyHintVisible(true)
             logger.log("Emergency hint revealed after \(failedAttempts) failures")
         }

@@ -52,11 +52,21 @@ struct LockPage: View {
                         )
                     }
                 }
-                SettingsRow("비상 해제", hint: "암호를 잊었을 때 씁니다. 암호 없이 풀리므로 다른 사람에게 알리지 마세요. 바꿀 수 없습니다.") {
-                    KeyCaps(text: tool.emergencyShortcutText)
+                SettingsRow(
+                    "비상 해제",
+                    hint: "암호를 잊었을 때 암호 없이 푸는 단축키입니다. 키를 아는 사람은 누구나 풀 수 있으니 필요할 때만 정하세요."
+                ) {
+                    ShortcutField(
+                        label: "비상 해제",
+                        text: tool.emergencyShortcut?.displayString,
+                        failure: tool.emergencyShortcutFailure,
+                        requiresModifier: true,
+                        onClear: { tool.setEmergencyShortcut(nil) },
+                        onRecord: { tool.setEmergencyShortcut($0) }
+                    )
                 }
             }
-            SettingsFootnote("잠근 동안에는 Mac 이 잠들지 않아 빌드와 다운로드가 계속됩니다. 제스처, 창 전환, 다른 단축키는 멈춥니다. macOS 의 잠금 화면만큼 안전하지는 않습니다.")
+            SettingsFootnote("잠근 동안에는 Mac 이 잠들지 않아 빌드와 다운로드가 계속됩니다. 제스처, 창 전환, 다른 단축키는 멈춥니다. macOS 의 잠금 화면만큼 안전하지는 않습니다. 암호를 잊고 비상 해제도 없으면 전원 버튼을 길게 눌러 Mac 을 다시 켜야 합니다.")
         }
         .alert("잠금 암호를 지울까요?", isPresented: $isConfirmingClear) {
             Button("지우기", role: .destructive, action: tool.clearPassword)

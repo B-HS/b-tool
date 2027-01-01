@@ -14,10 +14,7 @@ final class ToolHubTests: XCTestCase {
         func setEmergencyHintVisible(_ visible: Bool) {}
     }
 
-    private static let emergency = Shortcut(
-        keyCode: HotkeyCombo.emergencyUnlock.keyCode,
-        modifiers: HotkeyCombo.emergencyUnlock.modifiers
-    )
+    private static let emergency = Shortcut(keyCode: 32, flags: [.control, .option, .shift, .command])
 
     func testLockingStopsGesturesAndEveryShortcutButTheEmergencyOne() throws {
         let surface = FakeSurface()
@@ -29,6 +26,7 @@ final class ToolHubTests: XCTestCase {
         hub.setEnabled(true, for: .lock)
         let shortcuts = Set(test.registrar.registered.values)
         XCTAssertTrue(shortcuts.contains(hub.lock.shortcut))
+        hub.lock.setEmergencyShortcut(Self.emergency)
 
         XCTAssertTrue(hub.lock.lock())
 
@@ -45,6 +43,24 @@ final class ToolHubTests: XCTestCase {
         XCTAssertEqual(Set(test.registrar.registered.values), shortcuts)
         XCTAssertEqual(test.gestures.runtime.appliedSettings.last?.isEnabled, true)
         XCTAssertFalse(hub.switcher.isSuspended)
+    }
+
+    func testThereIsNoEmergencyUnlockUntilOneIsChosen() throws {
+        let test = TestHub(hasPassword: true, surface: FakeSurface())
+        test.hub.setEnabled(true, for: .lock)
+        XCTAssertNil(test.hub.lock.emergencyShortcut)
+
+        XCTAssertTrue(test.hub.lock.lock())
+        XCTAssertTrue(test.registrar.registered.isEmpty)
+        test.hub.setEnabled(false, for: .lock)
+
+        test.hub.lock.setEmergencyShortcut(Self.emergency)
+        let reopened = UserDefaultsSettingsStore(defaults: test.defaults).load()
+        XCTAssertEqual(reopened.unlockHotkey?.keyCode, Self.emergency.keyCode)
+        test.hub.lock.setEmergencyShortcut(test.hub.lock.shortcut)
+        XCTAssertNotNil(test.hub.lock.emergencyShortcutFailure)
+        test.hub.lock.setEmergencyShortcut(nil)
+        XCTAssertNil(UserDefaultsSettingsStore(defaults: test.defaults).load().unlockHotkey)
     }
 
     func testTheLockShortcutWithoutAPasswordOpensTheLockSettings() {
