@@ -1,5 +1,15 @@
 # PROCESS
 
+## 작업: v0.2.1 권한 표시와 줄맞춤 수정, 예전 앱 정리 (2027-01-01)
+
+사용자 지적: 시스템 설정에서 켰는데 "허용 안 됨" 이고, 사이드바의 버전 줄은 필요 없으며 높이도 맞지 않는다. 이어서 이 Mac 에서 중복되는 것을 지우라고 했다. 지적은 `docs/feedback/2027-01-01-small-ui-details.md`, 원인은 `docs/bug/permission-stays-not-allowed-2027-01-01.md` 에 있다.
+
+- [x] 원인 확인 — 설치본이 아니라 개발 빌드가 켜져 있었다
+- [x] Debug 빌드의 번들 ID 와 이름 분리, 권한 화면의 버튼을 하나로 줄이고 "다시 등록" 추가
+- [x] 사이드바의 버전 줄 삭제, 좌우 가로선을 36 단위로 맞춤(12개 화면을 픽셀로 잼), 한 줄 행 40 · 설명 있는 행 46 으로 통일
+- [x] 예전 앱 6개와 개발 폴더의 빌드 복사본을 휴지통으로 옮기고 로그인 항목 4개 삭제. 소스 레포와 예전 설정 파일은 그대로
+- [ ] v0.2.1 릴리스와 이 Mac 에 설치, 권한이 있는 상태에서 동작 확인
+
 ## 작업: 일곱 앱을 b-tool 하나로 통합 (2027-01-01)
 
 사용자 지시: usager, four-gesture, on-going-lock, whereismycursor, indou, vslight, rotator 를 `b-tool` 하나로 합친다. Sharpening 을 쓰고 자잘한 UI/UX 까지 신경 쓴다. 최소 버전은 macOS 26 으로 통일한다. 배포는 이 레포의 workflow 를 쓰고, 레포 이름을 `four-gesture` 에서 `b-tool` 로 바꿔 여기서 합친다. 결정은 `docs/acknowledge/2027-01-01-b-tool-merge.md` 에 있다.
