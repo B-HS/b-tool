@@ -1,5 +1,33 @@
 # PROCESS
 
+## 작업: 일곱 앱을 b-tool 하나로 통합 (2027-01-01)
+
+사용자 지시: usager, four-gesture, on-going-lock, whereismycursor, indou, vslight, rotator 를 `b-tool` 하나로 합친다. Sharpening 을 쓰고 자잘한 UI/UX 까지 신경 쓴다. 최소 버전은 macOS 26 으로 통일한다. 배포는 이 레포의 workflow 를 쓰고, 레포 이름을 `four-gesture` 에서 `b-tool` 로 바꿔 여기서 합친다. 결정은 `docs/acknowledge/2027-01-01-b-tool-merge.md` 에 있다.
+
+- [x] GitHub 레포 이름을 `b-tool` 로 변경하고 origin 주소 갱신
+- [x] 1. 핵심 로직을 로컬 패키지로 옮기고 기존 테스트 통과
+- [x] 2. Sharpening Mac 부품과 공용 기반(단축키, 권한, 로그인 항목, 설정 저장)
+- [x] 3. 도구 일곱 개 연결
+- [x] 3-1. 창 모서리 반경 조절 추가(작업 중 사용자 요청). `NSConvolutionOverride1` · `2` 를 함께 쓰고 함께 지우며, 상태는 저장하지 않고 시스템에서 읽는다. macOS 26.4 미만에서는 키를 쓰지 않는다
+- [x] 3-2. 창 배치 단축키 추가(작업 중 사용자 요청). four-gesture 의 창 배치를 18개 동작으로 넓혀 단축키와 제스처에서 함께 쓴다. 기본 단축키는 사용자가 보낸 사진과 같다
+- [x] 4. 메뉴 막대 패널과 설정 창
+- [x] 5. 예전 앱의 설정 가져오기, 함께 실행 중인 예전 앱 안내
+- [x] 6. 한국어 · 영어 · 일본어 문자열
+- [x] 7. 화면을 찍어 밝은 화면과 어두운 화면 확인
+- [x] 8. CI · 릴리스 workflow, 스크립트, README, 문서
+- [ ] 9. 커밋, push, CI 확인, draft 릴리스
+
+합치면서 반드시 처리할 것:
+
+- [x] 화면을 잠근 동안 제스처 · 창 전환 · 단축키가 동작하지 않게 한다. 따로일 때는 서로 몰랐다
+- [x] `SecureInputGuard.reset()` 은 다른 앱이 보안 입력을 켜 두면 끝나지 않는다. 자기가 켠 횟수만 끈다
+- [x] 화면 회전이 메인 스레드를 최대 10초 막는다. 창 전환의 키보드 탭이 같은 스레드에 있어 입력이 멈춘다
+- [x] 마이크 entitlement 가 없어 hardened runtime 배포본에서 앱별 볼륨이 소리를 받지 못한다
+- [x] 단축키를 등록하는 동안 모든 도구의 단축키를 멈추고, 도구끼리 같은 단축키를 알려 준다
+- [x] vslight 의 최소 버전 27 을 26 으로 낮춘다(`reorderable()` 교체)
+
+결과: 패키지 테스트(GestureKit, ToolCores 94개, usager 자체 시험 121개)와 앱 테스트 227개(화면 캡처와 파일 패널 확인 포함) 통과. 실제 앱으로 확인한 것과 남은 것은 `docs/quality-assurance/b-tool-manual-checks.md` 에 있다.
+
 ## 작업: 기본 바인딩 제거와 프리셋 내보내기·가져오기 (2026-12-13)
 
 사용자 지시: "All Application에 preset은 다 삭제해 one 부터 side scroll까지. 사용자가 그냥 처음부터 넣게하는거야. 또한 프리셋을 export / import할수있게해놓고". 해석과 결정은 `docs/acknowledge/2026-12-12-project-defaults.md` 에 있다.

@@ -293,7 +293,7 @@ T 는 `tapDuration`. "정지" 는 착지(또는 기준) 위치에서 0.032 미�
 
 ## 11. 3단계 통합과 다른 트랙에 알릴 점
 
-3단계 통합에서 아래 항목은 계약 문구(`architecture.md` 개정 3, GestureCore 문서 주석)에 반영했고, 시스템 계층이 그대로 지키는지 전체 경로 테스트(`Tests/Integration`)로 확인했다. 결과는 `docs/memory/integration-notes.md` 에 있다.
+3단계 통합에서 아래 항목은 계약 문구(`architecture.md` 개정 3, GestureCore 문서 주석)에 반영했고, 시스템 계층이 그대로 지키는지 전체 경로 테스트(`Tests/Gestures/Integration`)로 확인했다. 결과는 `docs/memory/integration-notes.md` 에 있다.
 
 - 연속 이벤트 짝: 자동 스크롤 `.began` 뒤 `.ended` 는 손가락 수 변화, 구성 끔, `reset`, 창 이동 모드 진입에서 정확히 한 번 온다. 그리기 `.began` 뒤 `.ended` 또는 `.cancelled` 는 손가락 수 변화, 클릭, 구성 변경(9.3절, 7절), `reset` 에서 정확히 한 번 온다.
 - 한 손가락 그리기는 `.began(.oneFinger, path: [])` 와 `.extended(시작점)` 이 같은 호출에서 온다. 시스템은 `.began` 에서 커서를 저장·숨긴다(계약 4절 5번).

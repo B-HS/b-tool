@@ -44,7 +44,7 @@ Add it as `APPLE_TEAM_ID`.
 1. Open appleid.apple.com.
 2. Sign in with the Apple Developer account.
 3. Open Sign-In and Security > App-Specific Passwords.
-4. Generate a password named `FourGesture notarytool`.
+4. Generate a password named `b-tool notarytool`.
 5. Add it as `APPLE_APP_PASSWORD`.
 
 Do not use the main Apple ID password.
@@ -59,7 +59,7 @@ Optionally add a repository variable `MACOS_RUNNER` if the default runner label 
 
 ## 5. Verify
 
-Run the release workflow manually with `workflow_dispatch` and pick `patch`, `minor`, or `major`. The first release is `0.1.0`. Versions and build numbers never contain the digit `4` (see [VERSIONING.md](VERSIONING.md), Korean). The workflow runs the version check, the package tests, and the app tests, then builds, signs, notarizes, and creates a draft release with `FourGesture-<version>.zip` and its `.sha256`.
+Run the release workflow manually with `workflow_dispatch` and pick `patch`, `minor`, or `major`. The first release is `0.1.0`. Versions and build numbers never contain the digit `4` (see [VERSIONING.md](VERSIONING.md), Korean). The workflow runs the version check, the package tests, and the app tests, then builds, signs, notarizes, and creates a draft release with `b-tool-<version>.zip` and its `.sha256`.
 
 If `docs/release-notes/v<version>.md` exists, it becomes the whole release body. Otherwise the body is generated from the git log. The notes file is read from the checked-out commit, so it cannot contain the signing state or the ZIP checksum. Before publishing, edit the draft body: replace the signing state and the SHA256 placeholder in Artifacts with the real values (the generated body fills them in itself). Check:
 

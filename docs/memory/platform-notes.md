@@ -258,7 +258,7 @@ deviceCount=1
 사실
 - 이 Mac 에서 잠자기를 실행하지 않았다(사용 중인 Mac). 직접 증거 없음.
 - 공개 MIT 구현 두 곳이 모두 깨어날 때 기기를 다시 만든다: OpenMultitouchSupport 는 `NSWorkspaceWillSleepNotification` 에서 중지, `NSWorkspaceDidWakeNotification` 에서 재시작. M5MultitouchSupport 는 `DidWake` 에서 재시작.
-- vslight 는 `didWake`, `screensDidWake`, `sessionDidBecomeActive`, `didBecomeActive` 를 듣고 깨어난 뒤 1초 지연 재확인을 한다(`Sources/Core/System/SystemLifecycle.swift`, `AppModel.handleWake`).
+- vslight 는 `didWake`, `screensDidWake`, `sessionDidBecomeActive`, `didBecomeActive` 를 듣고 깨어난 뒤 1초 지연 재확인을 한다(`Sources/Tools/Gestures/Core/System/SystemLifecycle.swift`, `AppModel.handleWake`).
 
 구현 권장안
 - `willSleep` 에서 중지, `didWake`·`screensDidWake`·`sessionDidBecomeActive` 에서 1초 뒤 목록 재생성. IOKit 알림과 같은 재생성 함수로 모은다.
@@ -455,10 +455,10 @@ MT 프레임과 클릭 이벤트의 도착 순서와 간격은 미검증이다. 
   - `refreshLaunchAtLoginState()` 는 실제 상태를 읽어 설정 저장소의 `launchAtLogin` 값을 맞춘다. 파일(설정)이 아니라 시스템 상태가 단일 출처다.
   - 깨어남·활성화 때 새로고침(`handleWake`, `handleActivate`).
   - `restartApp()`: `/usr/bin/open -n <bundlePath>` 실행 후 `terminate`.
-- `Sources/Features/Settings/GeneralSettingsView.swift` 의 `LaunchAtLoginSettingsView`
+- `Sources/Tools/Gestures/Features/Settings/GeneralSettingsView.swift` 의 `LaunchAtLoginSettingsView`
   - 로컬 `@State isOn` 과 모델 상태를 `onChange` 로 양방향 동기화하되 값이 다를 때만 호출해 루프를 막는다.
   - 상태 아이콘·라벨, "다시 확인", "앱 재시작", `requiresApproval` 일 때 "시스템 설정에서 승인" 버튼.
-- `Sources/Core/System/SystemLifecycle.swift`: `NSWorkspace` 알림을 `for await` 로 받는 `@MainActor` 클래스. FourGesture 는 여기에 `willSleepNotification` 과 세션 비활성 알림을 더하면 c3 의 처리를 그대로 얹을 수 있다.
+- `Sources/Tools/Gestures/Core/System/SystemLifecycle.swift`: `NSWorkspace` 알림을 `for await` 로 받는 `@MainActor` 클래스. FourGesture 는 여기에 `willSleepNotification` 과 세션 비활성 알림을 더하면 c3 의 처리를 그대로 얹을 수 있다.
 
 구현 권장안: 위 세 파일의 구조를 FourGesture 이름으로 옮긴다. 실제 등록은 이 검증에서 실행하지 않았다(사용자 로그인 항목을 바꾸므로).
 
@@ -537,7 +537,7 @@ swiftc -swift-version 6 -parse-as-library -o "${TMPDIR:-/tmp}/probe-cursor-windo
 
 ## 미검증 사항
 
-1. 실제 터치 프레임. 이번 검증의 캡처(5초 ×3, 180초 ×2, 120초 ×1) 모두 프레임 0개. 3단계 통합 때(2026-12-12) 원본 프로브를 20초 다시 실행했지만 역시 기기 1개 등록·시작·중지 성공, 프레임 0개였다. 따라서 `Sources/Core/Multitouch` 의 변환(좌표 그대로, 상태 0~7 헤더 순서, 콜백 진입 `systemUptime`)은 여전히 대조하지 못했다. 같은 시간 수동 탭에서 비연속 스크롤만 관찰되어 외부 포인팅 장치 사용으로 판단한다. 따라서 다음이 모두 미검증이다: 콜백 호출 스레드 이름, 필드 값 범위(정규화 좌표 0~1 여부, y 축 방향), 상태 값 순서, 절대 좌표 단위, timestamp 기준, 실제 프레임 속도, 마지막 빈 프레임.
+1. 실제 터치 프레임. 이번 검증의 캡처(5초 ×3, 180초 ×2, 120초 ×1) 모두 프레임 0개. 3단계 통합 때(2026-12-12) 원본 프로브를 20초 다시 실행했지만 역시 기기 1개 등록·시작·중지 성공, 프레임 0개였다. 따라서 `Sources/Tools/Gestures/Core/Multitouch` 의 변환(좌표 그대로, 상태 0~7 헤더 순서, 콜백 진입 `systemUptime`)은 여전히 대조하지 못했다. 같은 시간 수동 탭에서 비연속 스크롤만 관찰되어 외부 포인팅 장치 사용으로 판단한다. 따라서 다음이 모두 미검증이다: 콜백 호출 스레드 이름, 필드 값 범위(정규화 좌표 0~1 여부, y 축 방향), 상태 값 순서, 절대 좌표 단위, timestamp 기준, 실제 프레임 속도, 마지막 빈 프레임.
 2. 권한 없는 앱에서 프레임이 실제로 오는지(b2). 1번과 함께 프로브를 `.app` 으로 감싸 실행하고 터치해야 확정된다.
 3. macOS 26 실기 동작 전부(심볼, `Apps.app` 존재, Dock 알림 이름).
 4. `CoreDockSendNotification` 과 `Mission Control.app` 인자 실행의 실제 동작(화면을 바꾸므로 실행하지 않음).

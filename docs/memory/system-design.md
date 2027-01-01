@@ -1,6 +1,6 @@
 # 시스템 계층 설계 (시스템 1·2)
 
-작성일 2026-12-12. 2단계 시스템 1 작업(멀티터치 브리지, 파이프라인, 런타임, 설정 저장, 권한, 로그인 항목, 수명)과 시스템 2 작업(이벤트 탭, 액션 실행, 창 조작, 자동 스크롤, 그리기 커서)의 결과다. 3단계 통합에서 실제 인식기 연결, 커서 아래 앱 조회 경계, 터치 끝 조회, 엄지와 세 손가락 충돌 안내를 반영했다(`docs/memory/integration-notes.md`). 3단계 리뷰 수정(`docs/bug/review-2026-12-12.md`)에서 활성화 실패·화면 잠금 시 액션 생략, 이벤트 탭 설치 조건과 MainActor 밖 권한 감시, 탭 재활성화 때 버튼 상태 맞추기, 레코드 개수 상한, 3손가락 드래그 겹침을 반영했다. 2026-12-13 설정 창 충돌 수정(`docs/bug/settings-window-crash-2026-12-13.md`)에서 커서 아래 앱·창 조회를 창 서버 소유자 먼저로 바꿨다(3.1, 10절). 계약은 `docs/memory/architecture.md`(이하 아키텍처)를 따르고, 이 문서는 `Sources/Core` 안의 내부 구조를 적는다. 시스템 2 의 내용은 8~12절이다.
+작성일 2026-12-12. 2단계 시스템 1 작업(멀티터치 브리지, 파이프라인, 런타임, 설정 저장, 권한, 로그인 항목, 수명)과 시스템 2 작업(이벤트 탭, 액션 실행, 창 조작, 자동 스크롤, 그리기 커서)의 결과다. 3단계 통합에서 실제 인식기 연결, 커서 아래 앱 조회 경계, 터치 끝 조회, 엄지와 세 손가락 충돌 안내를 반영했다(`docs/memory/integration-notes.md`). 3단계 리뷰 수정(`docs/bug/review-2026-12-12.md`)에서 활성화 실패·화면 잠금 시 액션 생략, 이벤트 탭 설치 조건과 MainActor 밖 권한 감시, 탭 재활성화 때 버튼 상태 맞추기, 레코드 개수 상한, 3손가락 드래그 겹침을 반영했다. 2026-12-13 설정 창 충돌 수정(`docs/bug/settings-window-crash-2026-12-13.md`)에서 커서 아래 앱·창 조회를 창 서버 소유자 먼저로 바꿨다(3.1, 10절). 계약은 `docs/memory/architecture.md`(이하 아키텍처)를 따르고, 이 문서는 `Sources/Tools/Gestures/Core` 안의 내부 구조를 적는다. 시스템 2 의 내용은 8~12절이다.
 
 ## 1. 구성 요소
 
@@ -205,7 +205,7 @@
 
 ## 4. 내부 경계 프로토콜
 
-모두 `@MainActor`, `Sources/Core/System/SystemEffects.swift`. 런타임은 `SystemEffects` 묶음으로 받는다. `CursorApplicationLocating` 은 3단계 통합에서 더했다. 런타임이 AX 조회기를 직접 만들면 `.touchBegan` 경로를 테스트에서 실제 AX 없이 재현할 수 없어서다.
+모두 `@MainActor`, `Sources/Tools/Gestures/Core/System/SystemEffects.swift`. 런타임은 `SystemEffects` 묶음으로 받는다. `CursorApplicationLocating` 은 3단계 통합에서 더했다. 런타임이 AX 조회기를 직접 만들면 `.touchBegan` 경로를 테스트에서 실제 AX 없이 재현할 수 없어서다.
 
 | 프로토콜 | 요구 사항 | 실제 구현 |
 | --- | --- | --- |
@@ -216,9 +216,9 @@
 | `DrawingCursorControlling` | `saveCursorForDrawing()`, `hideCursorForDrawing()`, `restoreCursorAfterDrawing()` | `DrawingCursorController`(11절) |
 | `CursorApplicationLocating` | `locate() async -> CursorApplication?`(`nil` = 이번 결과 없음, 맥락 유지) | `CursorApplicationLocator`(3.1절) |
 
-연결: `GestureRuntime(presenter:makeRecognizer:)` 는 `SystemEffects.live(pipeline:presenter:)` 로 실제 구현을 조립한다. 조립만으로는 탭 생성, 이벤트 post, AX 호출, 심볼 조회를 하지 않는다(`dlsym` 은 첫 Dock 알림 때 한 번). 테스트는 내부 생성자 `init(presenter:makeRecognizer:makeEffects:)` 로 기록용 대역을 꽂는다(`Tests/Core/Support/RuntimeRecordingEffects.swift`. 커서 앱 조회 결과, 조회 횟수, 창 조작 취소 클로저도 이 대역이 가진다). 전체 경로 테스트는 같은 생성자에 실제 `GestureActionPerformer` 와 `RecordingActionEffects` 를 넣는다(`Tests/Integration`).
+연결: `GestureRuntime(presenter:makeRecognizer:)` 는 `SystemEffects.live(pipeline:presenter:)` 로 실제 구현을 조립한다. 조립만으로는 탭 생성, 이벤트 post, AX 호출, 심볼 조회를 하지 않는다(`dlsym` 은 첫 Dock 알림 때 한 번). 테스트는 내부 생성자 `init(presenter:makeRecognizer:makeEffects:)` 로 기록용 대역을 꽂는다(`Tests/Gestures/Core/Support/RuntimeRecordingEffects.swift`. 커서 앱 조회 결과, 조회 횟수, 창 조작 취소 클로저도 이 대역이 가진다). 전체 경로 테스트는 같은 생성자에 실제 `GestureActionPerformer` 와 `RecordingActionEffects` 를 넣는다(`Tests/Gestures/Integration`).
 
-부작용 구현은 다시 세 경계 뒤에 둔다. 테스트는 기록용 대역(`Tests/Core/Support/RecordingActionEffects.swift`)으로 무엇을 보내려 했는지만 본다.
+부작용 구현은 다시 세 경계 뒤에 둔다. 테스트는 기록용 대역(`Tests/Gestures/Core/Support/RecordingActionEffects.swift`)으로 무엇을 보내려 했는지만 본다.
 
 | 경계 | 실제 구현 | 하는 일 |
 | --- | --- | --- |
@@ -365,6 +365,6 @@ Move / Resize(사양 5.1, `WindowManipulator`)
 - 창 활성화는 `NSRunningApplication.activate` 대신 AX(`AXRaise`, `AXFrontmost`)를 쓴다. macOS 14 이후 협력적 활성화 때문에 백그라운드 앱의 `activate` 요청은 무시될 수 있다.
 - 활성화에 실패하면 액션 전체를 건너뛴다(3단계 리뷰). 보내지 않는 쪽의 손실(제스처가 아무 일도 하지 않음)이 잘못된 앱에 Cmd+Q·Cmd+W 를 보내는 손실보다 작다. 실패는 info 로그로만 남기고 안내는 띄우지 않는다.
 - 스크립트는 `Process` 를 전역 큐에서 실행하고 stderr 를 끝까지 읽은 뒤 기다린다(파이프 버퍼가 차서 멈추지 않게). MainActor 는 기다리지 않는다.
-- `GestureActionPerforming.perform` 에 `options: ActionOptions` 를 더했다. Scroll to Top/Bottom 이 설정을 알아야 하고, 런타임이 설정을 이미 가지고 있다. 이 프로토콜은 `Sources/Core/System` 내부 경계라 동결 계약이 아니다.
+- `GestureActionPerforming.perform` 에 `options: ActionOptions` 를 더했다. Scroll to Top/Bottom 이 설정을 알아야 하고, 런타임이 설정을 이미 가지고 있다. 이 프로토콜은 `Sources/Tools/Gestures/Core/System` 내부 경계라 동결 계약이 아니다.
 - 시스템 1 의 대역 `StubSystemEffects` 와 `SystemEffects.stubbed()` 는 쓰이지 않게 되어 지웠다.
 - 메뉴 막대 위는 커서 앱 `.unknown`, 활성화 실패로 처리한다(2026-12-13). 27.2 의 메뉴 막대는 앱 메뉴와 모든 상태 항목이 Window Server 소유 창 하나라 창 서버로는 어느 앱 자리인지 모른다. 최전면 앱으로 보면 다른 앱 상태 항목 위에서 Quit·Close Tab 이 최전면 앱에 가고, 시스템 전체 요소로 물으면 FourGesture 상태 항목 위에서 자기 프로세스로 들어간다. 그래서 앱 메뉴 자리에서 키를 보내지 않는 손실을 받아들였다.

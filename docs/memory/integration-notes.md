@@ -1,6 +1,6 @@
 # 3단계 통합 기록: 엔진 연결과 전체 경로
 
-작성일 2026-12-12. 따로 만든 엔진(`GestureEngine`), 시스템 계층(`Sources/Core`), UI(`Sources/App`, `Sources/Features`)를 한 경로로 연결하고, 터치 프레임에서 액션 요청까지를 테스트로 고정한 결과다. 계약은 `docs/memory/architecture.md`(개정 3), 엔진은 `engine-design.md`·`engine-review.md`, 시스템은 `system-design.md` 를 따른다.
+작성일 2026-12-12. 따로 만든 엔진(`GestureEngine`), 시스템 계층(`Sources/Tools/Gestures/Core`), UI(`Sources/App`, `Sources/Tools/Gestures/Features`)를 한 경로로 연결하고, 터치 프레임에서 액션 요청까지를 테스트로 고정한 결과다. 계약은 `docs/memory/architecture.md`(개정 3), 엔진은 `engine-design.md`·`engine-review.md`, 시스템은 `system-design.md` 를 따른다.
 
 ## 1. 요약
 
@@ -8,7 +8,7 @@
 - 메인이 승인한 계약 문구 6건을 `architecture.md` 와 GestureCore 문서 주석에 반영했고, 6건 모두 코드가 이미 그렇게 동작함을 코드와 테스트로 확인했다(3절).
 - 메인이 정한 동작 변경 3건(창 이동 대기 모드 버림, 세 손가락 스크롤 억제 범위, 엄지와 세 손가락 충돌 안내)을 코드와 테스트로 반영했다(4절).
 - 통합에서 드러난 어긋남 1건을 고쳤다. 커서 아래 앱을 터치 시작에만 조회해서, 포인팅으로 다른 앱 위에 온 직후의 터치가 첫 프레임을 이전 앱 구성으로 판정했다. 터치 끝에도 조회한다(5절).
-- 전체 경로 테스트 30개를 더했다(`Tests/Integration` 29개, `MultitouchBridgeTests` 1개). 앱 테스트 175개(1개 건너뜀), 패키지 테스트 183개 모두 통과.
+- 전체 경로 테스트 30개를 더했다(`Tests/Gestures/Integration` 29개, `MultitouchBridgeTests` 1개). 앱 테스트 175개(1개 건너뜀), 패키지 테스트 183개 모두 통과.
 - 실기 프레임은 이번에도 받지 못했다(6절). 좌표 방향·상태 번호·임계값은 여전히 미검증이다.
 
 ## 2. 연결한 지점
@@ -17,12 +17,12 @@
 | --- | --- |
 | `project.yml` | 앱 타깃 의존에 `GestureKit` 의 `GestureEngine` product 추가 |
 | `Sources/App/AppDelegate.swift` | `import GestureEngine`, `GestureRuntime(presenter: overlay) { TrackpadGestureRecognizer(configuration: $0) }` |
-| `Sources/Core/Multitouch/StubGestureRecognizer.swift` | 삭제. 쓰던 테스트는 기존 기록용 대역 `PipelineRecordingRecognizer` 로 옮겼고, 대역 자체만 확인하던 `TouchPipelineTests.testStubRecognizerProducesNoGestureEvents` 는 지웠다 |
-| `Sources/Core/System/SystemEffects.swift` | 경계 `CursorApplicationLocating` 추가, `SystemEffects.cursorApplication`. 실제 구현은 `CursorApplicationLocator`. 런타임이 AX 조회기를 직접 만들던 것을 경계 뒤로 옮겨, `.touchBegan` 경로를 테스트에서 실제 AX 없이 재현한다 |
-| `Sources/Core/Multitouch/TouchPipeline.swift`, `TouchPipelineOutput.swift` | `.touchEnded` 추가(5절) |
-| `Sources/Core/System/GestureRuntime.swift` | `.touchEnded` 에서도 커서 앱 조회, 조회기는 `effects.cursorApplication` |
+| `Sources/Tools/Gestures/Core/Multitouch/StubGestureRecognizer.swift` | 삭제. 쓰던 테스트는 기존 기록용 대역 `PipelineRecordingRecognizer` 로 옮겼고, 대역 자체만 확인하던 `TouchPipelineTests.testStubRecognizerProducesNoGestureEvents` 는 지웠다 |
+| `Sources/Tools/Gestures/Core/System/SystemEffects.swift` | 경계 `CursorApplicationLocating` 추가, `SystemEffects.cursorApplication`. 실제 구현은 `CursorApplicationLocator`. 런타임이 AX 조회기를 직접 만들던 것을 경계 뒤로 옮겨, `.touchBegan` 경로를 테스트에서 실제 AX 없이 재현한다 |
+| `Sources/Tools/Gestures/Core/Multitouch/TouchPipeline.swift`, `TouchPipelineOutput.swift` | `.touchEnded` 추가(5절) |
+| `Sources/Tools/Gestures/Core/System/GestureRuntime.swift` | `.touchEnded` 에서도 커서 앱 조회, 조회기는 `effects.cursorApplication` |
 
-`Sources/Core` 는 여전히 GestureEngine 을 import 하지 않는다. GestureEngine 을 아는 곳은 `AppDelegate` 와 테스트뿐이다.
+`Sources/Tools/Gestures/Core` 는 여전히 GestureEngine 을 import 하지 않는다. GestureEngine 을 아는 곳은 `AppDelegate` 와 테스트뿐이다.
 
 ## 3. 계약 문구 반영과 코드 대조
 
@@ -59,7 +59,7 @@
 
 - 런타임이 `CursorApplicationLocator` 를 직접 만들어서 `.touchBegan` 을 받는 어떤 테스트도 실제 AX 히트 테스트를 부르고, 그 결과(테스트 실행 중 실제 커서 아래 앱)가 비동기로 맥락을 덮어썼다. 경계로 옮겨 테스트가 고정된 결과를 준다.
 
-## 6. 전체 경로 테스트 (`Tests/Integration`, XCTest)
+## 6. 전체 경로 테스트 (`Tests/Gestures/Integration`, XCTest)
 
 ### 6.1 구성
 
@@ -71,7 +71,7 @@
 
 | 파일 | 테스트 | 확인하는 것 |
 | --- | --- | --- |
-| `JitouchDefaultBindingPathTests` (2026-12-13 `DefaultTrackpadBindingPathTests` 에서 이름 변경) | `testEveryJitouchDefaultTrackpadBindingIsCoveredHere` | 테스트용 표 `GestureBindingTable.jitouchDefaults`(v0.1.0 의 기본 바인딩, `Tests/Core/Support/JitouchDefaultBindings.swift`)가 아래 9개와 같음. 앱에는 기본 바인딩이 없고 `IntegrationHarness` 는 설정을 반드시 받는다 |
+| `JitouchDefaultBindingPathTests` (2026-12-13 `DefaultTrackpadBindingPathTests` 에서 이름 변경) | `testEveryJitouchDefaultTrackpadBindingIsCoveredHere` | 테스트용 표 `GestureBindingTable.jitouchDefaults`(v0.1.0 의 기본 바인딩, `Tests/Gestures/Core/Support/JitouchDefaultBindings.swift`)가 아래 9개와 같음. 앱에는 기본 바인딩이 없고 `IntegrationHarness` 는 설정을 반드시 받는다 |
 | | `testOneFixLeftTapSelectsPreviousTab` | Ctrl+Shift+Tab, 활성화 없음 |
 | | `testOneFixRightTapSelectsNextTab` | Ctrl+Tab |
 | | `testOneFixOneSlideRequestsWindowMove` | 창 조작 시작(이동) 요청, 키 없음 |
@@ -101,7 +101,7 @@
 | | `testClickSettlingADeferredFourFingerTapPassesAndRunsTheTap` | 계약 b 의 `.pass` 경로 |
 | | `testPendingOneFixTapClaimsOnlyTheLeftButton` | 계약 e |
 | | `testThreeFingerScrollSuppressionAppliesOnlyToContinuousScrolling` | 동작 변경 7번 |
-| `Tests/Core/MultitouchBridgeTests` | `testEveryFrameOfARegisteredDeviceReachesThePipelineIncludingEmptyOnes` | 계약 f 의 브리지 부분 |
+| `Tests/Gestures/Core/MultitouchBridgeTests` | `testEveryFrameOfARegisteredDeviceReachesThePipelineIncludingEmptyOnes` | 계약 f 의 브리지 부분 |
 
 ## 7. 실기 확인 결과
 

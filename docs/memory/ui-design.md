@@ -13,16 +13,16 @@
 | `Sources/App/SettingsWindowController.swift` | `SettingsWindowController` | `NSTabViewController`(`.toolbar`) + 탭마다 `NSHostingController`. 창 스타일 `.preference`. `show()` 때 창을 만들고, 닫힐 때(`windowWillClose`) 고른 탭만 기억하고 창을 놓는다 |
 | `Sources/App/MenuBarMenu.swift` | `MenuBarMenu` | 메뉴 막대 메뉴(`.menu` 스타일) |
 | `Sources/App/Preview/*` | `PreviewAppServices`, `PreviewSettingsStore`, `PreviewGestureRuntime`, `PreviewAccessibilityPermission`, `PreviewLaunchAtLogin` | 미리보기·테스트·화면 캡처용 서비스 대역. 호출을 기록한다. `PreviewAppServices.sample` 은 명시적인 견본 바인딩(트랙패드 6개, 문자 4개), 앱 항목, 충돌, 권한 없음, 승인 대기 상태를 담은 견본. 인자 없는 `PreviewAppServices()` 는 바인딩이 없는 새 설치 상태 |
-| `Sources/Features/Settings/**` | 탭 뷰 5개와 `SettingsTab` | 일반, 제스처, 문자, 인식, 정보 |
-| `Sources/Features/Bindings/**` | `BindingTableEditor`, `ApplicationScopeList`, `BindingList`, `TriStateCheckbox`, `GestureBindingTable` 편집 확장 | 바인딩 표 편집 화면(트랙패드·문자 공용, `BindingEditorGesture` 제네릭) |
-| `Sources/Features/Presets/**` | `BindingPresetButtons`, `BindingPresetFile`, `BindingPresetExportFile`, `BindingPresetImport`, `BindingPresetFailure` | 프리셋 가져오기·내보내기 버튼과 패널·대화상자(뷰), 파일 읽기와 크기 상한, 내보낼 데이터, 확인 문구와 개수, 실패 문구(뷰 밖 로직) |
-| `Sources/Features/Actions/**` | `ActionPicker`, `ActionPickerOptions`, `ShortcutRecorderSheet`, `WebsiteEntrySheet`, 이름·단축키 표시 확장 | 액션 선택기와 사용자 액션 입력 |
-| `Sources/Features/Catalog/**` | `BindingEditorGesture`, 제스처 이름·설명 확장 | 제스처 표시 정보 |
-| `Sources/Features/Status/**` | `GestureActivityStatus`, `TouchActivity`, 상태 문구 확장 | 메뉴와 일반 탭의 상태 표시 |
-| `Sources/Features/Feedback/**` | `GestureFeedbackOverlay`, 오버레이 뷰 3개, `ActionFailureNoticeThrottle` | `GestureFeedbackPresenting` 구현 |
+| `Sources/Tools/Gestures/Features/Settings/**` | 탭 뷰 5개와 `SettingsTab` | 일반, 제스처, 문자, 인식, 정보 |
+| `Sources/Tools/Gestures/Features/Bindings/**` | `BindingTableEditor`, `ApplicationScopeList`, `BindingList`, `TriStateCheckbox`, `GestureBindingTable` 편집 확장 | 바인딩 표 편집 화면(트랙패드·문자 공용, `BindingEditorGesture` 제네릭) |
+| `Sources/Tools/Gestures/Features/Presets/**` | `BindingPresetButtons`, `BindingPresetFile`, `BindingPresetExportFile`, `BindingPresetImport`, `BindingPresetFailure` | 프리셋 가져오기·내보내기 버튼과 패널·대화상자(뷰), 파일 읽기와 크기 상한, 내보낼 데이터, 확인 문구와 개수, 실패 문구(뷰 밖 로직) |
+| `Sources/Tools/Gestures/Features/Actions/**` | `ActionPicker`, `ActionPickerOptions`, `ShortcutRecorderSheet`, `WebsiteEntrySheet`, 이름·단축키 표시 확장 | 액션 선택기와 사용자 액션 입력 |
+| `Sources/Tools/Gestures/Features/Catalog/**` | `BindingEditorGesture`, 제스처 이름·설명 확장 | 제스처 표시 정보 |
+| `Sources/Tools/Gestures/Features/Status/**` | `GestureActivityStatus`, `TouchActivity`, 상태 문구 확장 | 메뉴와 일반 탭의 상태 표시 |
+| `Sources/Tools/Gestures/Features/Feedback/**` | `GestureFeedbackOverlay`, 오버레이 뷰 3개, `ActionFailureNoticeThrottle` | `GestureFeedbackPresenting` 구현 |
 | `Sources/Resources/Localizable.xcstrings` | | UI 문자열(한국어 원문, en, ja) |
 
-의존 방향: 뷰는 `AppModel` 과 계약 프로토콜(`model.runtime`, `model.permission`, `model.launchAtLogin`)만 쓴다. `Sources/Core` 의 구체 타입을 만드는 곳은 `AppDelegate` 하나다. vslight 와 같이 `Sources/Features` 의 뷰가 `Sources/App` 의 `AppModel` 을 환경 값으로 받는다(같은 모듈이고 과제 요구가 "뷰는 AppModel 만 안다" 이므로).
+의존 방향: 뷰는 `AppModel` 과 계약 프로토콜(`model.runtime`, `model.permission`, `model.launchAtLogin`)만 쓴다. `Sources/Tools/Gestures/Core` 의 구체 타입을 만드는 곳은 `AppDelegate` 하나다. vslight 와 같이 `Sources/Tools/Gestures/Features` 의 뷰가 `Sources/App` 의 `AppModel` 을 환경 값으로 받는다(같은 모듈이고 과제 요구가 "뷰는 AppModel 만 안다" 이므로).
 
 ## 2. 모델과 서비스 연결
 
@@ -79,7 +79,7 @@
 
 ## 4. 바인딩 편집 규칙
 
-`GestureBindingTable` 확장(`Sources/Features/Bindings/GestureBindingTable+Editing.swift`)이 편집을 모두 맡고 `GestureBindingTableEditingTests` 가 고정한다.
+`GestureBindingTable` 확장(`Sources/Tools/Gestures/Features/Bindings/GestureBindingTable+Editing.swift`)이 편집을 모두 맡고 `GestureBindingTableEditingTests` 가 고정한다.
 
 | 선택 | 모든 앱 | 앱 항목 |
 | --- | --- | --- |

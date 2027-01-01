@@ -1,84 +1,75 @@
 <p align="center">
-  <img src="Resources/icon.png" width="96" height="96" alt="FourGesture" />
+  <img src="docs/assets/icon.png" width="96" height="96" alt="b-tool" />
 </p>
 
-<h1 align="center">FourGesture</h1>
+<h1 align="center">b-tool</h1>
 
-<p align="center">A macOS 26 menu bar app that brings Jitouch-style trackpad gestures back.</p>
+<p align="center">The macOS tools I use every day, in one menu bar app.</p>
 
 <p align="center">
-  <a href="https://github.com/B-HS/four-gesture/releases/latest"><b>Download the latest release</b></a>
+  <a href="https://github.com/B-HS/b-tool/releases/latest"><b>Download the latest release</b></a>
 </p>
 
-## Features
+<p align="center">
+  <img src="docs/assets/settings.png" width="640" alt="b-tool settings" />
+</p>
 
-- Trackpad gestures: One-Fix and Two-Fix combinations, three- and four-finger taps, clicks, swipes and pinches, Pinky-To-Index sequences, and left/right side scroll.
-- Character gestures drawn with one or two fingers.
-- Per-app bindings with a global fallback. No gesture is bound until you assign it.
-- Export and import binding presets as JSON files.
-- Built-in actions (tabs, windows, Mission Control, media keys, and more), keyboard shortcuts, and opening files, websites, or apps.
-- Move / Resize and Auto Scroll modes.
-- Warnings when a gesture conflicts with a macOS trackpad setting.
-- Launch at login. Korean, English, and Japanese UI.
-- Swift 6 strict concurrency. Magic Mouse gestures are not included.
+## Tools
 
-## Requirements
+| Tool | What it does | Came from |
+| --- | --- | --- |
+| Sound | Volume to the decimal, presets with shortcuts, output device, per-app volume | vslight |
+| Trackpad Gestures | Jitouch-style gestures and drawn characters, per app, with presets | four-gesture |
+| Window Switcher | Windows with live previews on a shortcut, across Spaces | indou |
+| Window Layout | Halves, corners, maximize, resize, center, restore and move between displays, by shortcut or gesture | new |
+| Cursor Finder | Dims everything but the cursor while a shortcut is held | whereismycursor |
+| AI Usage | Claude, Codex, Ollama Cloud and OpenCode Go usage next to the Dock | usager |
+| Screen Rotation | Rotates built-in and external displays, and reverts unless confirmed | rotator |
+| Screen Lock | Locks the screen while the Mac keeps working | on-going-lock |
+| Window Corners | Square or rounder corners for the windows of all apps (macOS 26.4+) | new |
 
-- macOS 26.0 or later
-- Apple Silicon Mac (release builds are arm64 only)
-- A built-in trackpad or Magic Trackpad
-- Xcode 27.2 or later (source builds)
-- XcodeGen (`brew install xcodegen`)
+Each tool can be turned off on its own. Shortcuts of all tools are checked against each other, and everything but the emergency unlock pauses while the screen is locked. Korean, English and Japanese UI.
 
 ## Install
 
-Download the release ZIP and move `FourGesture.app` to `/Applications`.
+Requires macOS 26.0 or later on Apple Silicon.
 
-If the app is ad-hoc signed, macOS blocks the first launch. Open System Settings > Privacy & Security and click Open Anyway for FourGesture.
+1. Download the release ZIP and move `b-tool.app` to `/Applications`.
+2. Open it and allow it in System Settings > Privacy & Security > Accessibility.
+3. If you used the separate apps, quit them from the notice in the panel and remove them from Login Items. Their settings are copied on the first launch; the screen lock password has to be set again.
 
-## Permissions
-
-Allow FourGesture in System Settings > Privacy & Security > Accessibility. It is needed to observe clicks, post keyboard and mouse events, and move windows. Without the permission, FourGesture opens its settings window at launch with a button that requests it.
-
-Quit FourGesture before turning the permission off. Ad-hoc signed builds get a new code signature with every update, so macOS may stop trusting the old Accessibility entry. If Settings shows the permission as not allowed after an update, remove FourGesture from the Accessibility list and add it again.
-
-If the General tab never shows touch input while you use the trackpad, check System Settings > Privacy & Security > Input Monitoring.
-
-## Usage
-
-1. Click the FourGesture icon in the menu bar and choose Turn FourGesture On or Off, or Settings…
-2. Settings > General: permission, trackpad status (fingers touching now), Open at Login, overlapping system gestures.
-3. Settings > Gestures: a new install has no bindings. Assign an action to each gesture you want, for all apps or one app.
-4. Settings > Characters: character gestures are off until you turn on Enable Character Gestures, and drawn characters need their own actions.
-5. Export Preset… and Import Preset… (Gestures and Characters tabs) save or load all trackpad and character bindings as one JSON file. Importing replaces your current bindings after a confirmation that shows what the preset contains and warns about keyboard shortcut, app, file, and website actions. Clear All… removes the bindings of the current tab.
-6. Settings > Recognition: sensitivity, tap time, and Index–Ring Distance.
-7. If a macOS trackpad gesture overlaps one of yours, turn it off in System Settings > Trackpad.
+| Permission | Used for |
+| --- | --- |
+| Accessibility | Gestures, window switcher, window layout, exact Dock position |
+| Screen Recording | Window previews in the switcher |
+| Microphone | Per-app volume, to read the virtual audio device |
 
 ## Build
 
 ```bash
+brew install xcodegen
 ./start.sh
 ```
 
-`start.sh` builds the app, quits the running copy, and opens the new build. It signs with a Developer ID or Apple Development certificate from your keychain when one exists, so the Accessibility permission survives rebuilds; otherwise it signs ad hoc. See `./start.sh --help` for options.
-
-Tests:
+`start.sh` builds the audio driver and the app, signs with a certificate from your keychain when there is one, and opens the new build. See `./start.sh --help`.
 
 ```bash
 swift test --package-path Packages/GestureKit
-xcodebuild -project FourGesture.xcodeproj -scheme FourGesture \
-  -destination 'platform=macOS' test
+swift test --package-path Packages/ToolCores
+swift run --package-path Packages/ToolCores UsageSelfTest
+xcodebuild -project BTool.xcodeproj -scheme BTool -destination 'platform=macOS' test
+python3 Scripts/check-strings.py
 ```
 
 ## Release
 
-Signing and notarization keys are documented in [docs/RELEASE.md](docs/RELEASE.md). Both GitHub workflows use the `MACOS_RUNNER` variable when set; otherwise they use `xcode-27`. Version numbers never contain the digit 4 (`bash Scripts/check-version.sh`).
+Run the Release workflow. It tests, signs, notarizes and creates a draft release. Keys are described in [docs/RELEASE.md](docs/RELEASE.md). Version numbers never contain the digit 4.
 
 ## Limitations
 
-- Gestures have been tested only with synthetic touch frames. Coordinate direction, touch states, and timing and distance thresholds are not yet verified or tuned on a real trackpad.
-- Touch input comes from the private MultitouchSupport framework. It may change between macOS releases, and the app cannot be distributed on the App Store.
-- macOS system gestures cannot be suppressed. Turn off the ones that overlap.
-- AppleScript files that control other apps are not supported.
-- The app is not sandboxed; distribution uses Developer ID.
+- Gestures, the switcher, screen rotation and window corners rely on private macOS APIs or undocumented settings and may break with a macOS update. The app cannot be distributed on the App Store.
+- Per-app volume needs the bundled audio driver and an administrator password.
+- The screen lock is not a replacement for the macOS lock screen.
 - Automatic updates are not included.
+
+Design follows [Sharpening](https://github.com/B-HS/Sharpening). Structure and decisions are in [docs/memory/b-tool-architecture.md](docs/memory/b-tool-architecture.md) (Korean).

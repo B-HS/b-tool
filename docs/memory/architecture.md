@@ -8,13 +8,13 @@
 | --- | --- | --- | --- |
 | GestureCore | `Packages/GestureKit/Sources/GestureCore` | Foundation | 계약 타입만 둔다. 터치 입력, 제스처 카탈로그, 이벤트, 물리 입력 협업, 액션, 설정, 인식기 프로토콜 |
 | GestureEngine | `Packages/GestureKit/Sources/GestureEngine` | GestureCore | 인식기 구현. 앱이 쓰는 `TrackpadGestureRecognizer`, 테스트 헬퍼 `TouchFrameScript`(테스트 타깃이 앱 바이너리의 심볼로 링크하므로 제품에 들어 있다. 분리는 `integration-notes.md` 10절) |
-| FourGesture 앱 | `Sources/` | GestureCore, GestureEngine | 메뉴 막대 앱. `Sources/Core` 는 시스템 계층, `Sources/App`·`Sources/Features` 는 UI |
-| 앱 서비스 계약 | `Sources/Core/Contracts` | GestureCore, Foundation, Observation | 시스템과 UI 사이의 `@MainActor` 프로토콜과 상태 타입 |
+| FourGesture 앱 | `Sources/` | GestureCore, GestureEngine | 메뉴 막대 앱. `Sources/Tools/Gestures/Core` 는 시스템 계층, `Sources/App`·`Sources/Tools/Gestures/Features` 는 UI |
+| 앱 서비스 계약 | `Sources/Tools/Gestures/Core/Contracts` | GestureCore, Foundation, Observation | 시스템과 UI 사이의 `@MainActor` 프로토콜과 상태 타입 |
 
 의존 방향
-- `Sources/App` 과 `Sources/Features` 는 같은 앱 모듈 안의 UI 다. `Sources/App` 이 앱을 조립하고 `Sources/Features` 의 뷰로 메뉴와 설정 창을 만든다. `Sources/Features` 의 뷰는 `Sources/App` 의 `AppModel` 을 환경 값(`@Environment(AppModel.self)`)으로 읽고, 미리보기는 `Sources/App/Preview` 의 대역을 쓴다. 그래서 두 폴더는 서로를 참조한다.
-- 두 UI 폴더는 `Sources/Core` 의 앱 서비스 계약(`Sources/Core/Contracts`)과 상태 타입에 의존한다. `Sources/Core` 는 `Sources/App`·`Sources/Features` 를 모른다. UI 가 구현해 시스템에 넘기는 `GestureFeedbackPresenting` 도 `Contracts` 의 프로토콜로만 오가므로 시스템이 UI 타입을 직접 참조하지 않는다.
-- `Sources/Core` 는 GestureCore 의 `GestureRecognizer` 프로토콜만 알고 GestureEngine 을 import 하지 않는다. GestureEngine 은 GestureCore 만 안다. GestureCore 와 GestureEngine 은 AppKit, CoreGraphics, IOKit 을 import 하지 않는다.
+- `Sources/App` 과 `Sources/Tools/Gestures/Features` 는 같은 앱 모듈 안의 UI 다. `Sources/App` 이 앱을 조립하고 `Sources/Tools/Gestures/Features` 의 뷰로 메뉴와 설정 창을 만든다. `Sources/Tools/Gestures/Features` 의 뷰는 `Sources/App` 의 `AppModel` 을 환경 값(`@Environment(AppModel.self)`)으로 읽고, 미리보기는 `Sources/App/Preview` 의 대역을 쓴다. 그래서 두 폴더는 서로를 참조한다.
+- 두 UI 폴더는 `Sources/Tools/Gestures/Core` 의 앱 서비스 계약(`Sources/Tools/Gestures/Core/Contracts`)과 상태 타입에 의존한다. `Sources/Tools/Gestures/Core` 는 `Sources/App`·`Sources/Tools/Gestures/Features` 를 모른다. UI 가 구현해 시스템에 넘기는 `GestureFeedbackPresenting` 도 `Contracts` 의 프로토콜로만 오가므로 시스템이 UI 타입을 직접 참조하지 않는다.
+- `Sources/Tools/Gestures/Core` 는 GestureCore 의 `GestureRecognizer` 프로토콜만 알고 GestureEngine 을 import 하지 않는다. GestureEngine 은 GestureCore 만 안다. GestureCore 와 GestureEngine 은 AppKit, CoreGraphics, IOKit 을 import 하지 않는다.
 
 앱 타깃은 `GestureCore` 와 `GestureEngine` product 를 링크한다(3단계 통합에서 `project.yml` 에 추가). `GestureEngine` 을 import 하는 곳은 앱 조립(`Sources/App/AppDelegate.swift`, `GestureRuntime(presenter:) { TrackpadGestureRecognizer(configuration: $0) }`)과 테스트뿐이다.
 
@@ -119,7 +119,7 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
   - 디코드: 최상위가 JSON 객체가 아니거나, `format` 이 다르거나, `formatVersion` 이 정수가 아니면 `GestureBindingPresetError.notAPreset`, `formatVersion` 이 현재보다 크면 `.newerFormatVersion` 이다. 나머지는 설정과 같은 관대한 규칙이다(표가 없으면 빈 표, 모르는 제스처·액션·정체성 없는 앱 항목은 그 항목만 버림, 같은 bundle id 의 앱 항목이 여럿이면 첫 항목만 남김). 더 새로운 형식을 거부하는 것은 가져오기가 현재 바인딩 전체를 바꾸기 때문이다. 제스처·액션 추가처럼 관대한 디코드로 읽히는 변경은 버전을 올리지 않는다.
   - `decode(from:)` 은 프리셋과 함께 `droppedEntryCount`(데이터에 있던 바인딩·앱 항목 수 - 읽어 낸 수)를 돌려준다. 정체성이 없거나 앞 항목과 bundle id 가 같아 버린 앱 항목은 그 항목 1개와 안의 바인딩 수를 더해 센다. unassigned 항목은 세지 않는다.
   - `GestureSettings.bindingPreset`: 두 표를 프리셋으로 읽고, 대입하면 두 표만 바꾼다. 앱의 가져오기는 `AppModel.settings.bindingPreset` 에 대입해 일반 설정 변경과 같은 저장·적용 경로를 탄다.
-  - 파일 읽기(크기 상한 4 MiB, 넘으면 읽지 않음), 확인 대화상자, 사용자 동작 경고는 앱(`Sources/Features/Presets`)이 맡는다(`ui-design.md` 2.4).
+  - 파일 읽기(크기 상한 4 MiB, 넘으면 읽지 않음), 확인 대화상자, 사용자 동작 경고는 앱(`Sources/Tools/Gestures/Features/Presets`)이 맡는다(`ui-design.md` 2.4).
 
 ### 2.7 인식기 프로토콜 (`Recognition/`)
 
@@ -154,7 +154,7 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
   4. 창 이동 모드 중 `availableGestures` 에서 One-Fix One-Slide 를 뺀 `configure` 는 이벤트가 없고 모드가 유지된다. `isEnabled = false` 인 `configure` 는 `.windowManipulation(.ended)` 를 돌려준다.
   5. 한 손가락 그리기는 시작 동작이 성립한 프레임에서 `.characterDrawing(.began(.oneFinger, path: []))` 를 낸다.
 
-### 2.8 앱 서비스 계약 (`Sources/Core/Contracts`)
+### 2.8 앱 서비스 계약 (`Sources/Tools/Gestures/Core/Contracts`)
 
 모두 `@MainActor` 다. 시스템 트랙이 구현하고 UI 가 소비한다. 단 `GestureFeedbackPresenting` 은 UI 가 구현하고 시스템이 호출한다.
 
@@ -186,7 +186,7 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
 | ui | `GestureFeedbackOverlay: GestureFeedbackPresenting` | `init()` |
 | ui | `AppModel` (`@MainActor @Observable`) | `init(services: AppServices)` |
 
-2단계 동안 시스템 트랙은 `Sources/Core` 안의 자체 대역 인식기(`StubGestureRecognizer`)로, UI 트랙은 `Sources/App` 안의 미리보기용 서비스 대역으로 작업했다(이름 규칙은 7.2 절). 3단계 통합에서 앱 조립을 `TrackpadGestureRecognizer` 로 바꾸고 대역 인식기를 지웠다. 파이프라인 단위 테스트는 `Tests/Core/Support/PipelineRecordingRecognizer.swift` 를, 전체 경로 테스트(`Tests/Integration`)는 실제 엔진을 쓴다.
+2단계 동안 시스템 트랙은 `Sources/Tools/Gestures/Core` 안의 자체 대역 인식기(`StubGestureRecognizer`)로, UI 트랙은 `Sources/App` 안의 미리보기용 서비스 대역으로 작업했다(이름 규칙은 7.2 절). 3단계 통합에서 앱 조립을 `TrackpadGestureRecognizer` 로 바꾸고 대역 인식기를 지웠다. 파이프라인 단위 테스트는 `Tests/Gestures/Core/Support/PipelineRecordingRecognizer.swift` 를, 전체 경로 테스트(`Tests/Gestures/Integration`)는 실제 엔진을 쓴다.
 
 ## 3. 스레드 모델
 
@@ -256,7 +256,7 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
 | Select Tab Above Cursor (Safari only) | `.selectTabAboveCursor`. Safari 한정은 시스템 실행 규칙 |
 | Refresh, Quit, Hide | `.refresh`, `.quit`, `.hide`. Quit 의 Finder 예외(사양 7.2 의 AppleScript)는 AX 로 바꾼다: Finder 의 `AXWindows` 마다 닫기 버튼에 `kAXPressAction`. Apple Events 를 쓰지 않는다 |
 | Full Screen, Minimize, Zoom | `.fullScreen`, `.minimize`, `.zoom` |
-| Maximize, Maximize Left, Maximize Right, Un-Maximize | `.maximize`, `.maximizeLeft`, `.maximizeRight`, `.unmaximize`. 창별 원래 크기 기억은 시스템(`Sources/Core/Windows`) |
+| Maximize, Maximize Left, Maximize Right, Un-Maximize | `.maximize`, `.maximizeLeft`, `.maximizeRight`, `.unmaximize`. 창별 원래 크기 기억은 시스템(`Sources/Tools/Gestures/Core/Windows`) |
 | Show Desktop, Mission Control, Application Windows, Application Switcher | `.showDesktop`, `.missionControl`, `.applicationWindows`, `.applicationSwitcher` |
 | Launchpad | `.launchpad`. macOS 26 이후 UI 이름은 "앱(Apps)", 실행은 `com.apple.launchpad.toggle` |
 | Dashboard | 표현하지 않는다. macOS 10.15 에서 제거되어 실행할 대상이 없다 |
@@ -303,7 +303,7 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
 
 사양 9절의 Magic Mouse 항목(제스처, `enMMAll`, `MMHanded`, Quick Tab Switching, 마우스 문자 제스처)은 범위 밖이라 표현하지 않는다.
 
-## 6. `Sources/Core` 디렉터리 책임 (시스템 트랙)
+## 6. `Sources/Tools/Gestures/Core` 디렉터리 책임 (시스템 트랙)
 
 | 디렉터리 | 책임 |
 | --- | --- |
@@ -322,8 +322,8 @@ N 손가락 클릭은 이벤트 탭이 잡은 클릭 시점과 엔진의 터치 
 | 트랙 | 쓸 수 있는 경로 |
 | --- | --- |
 | engine | `Packages/GestureKit/Sources/GestureEngine/**`, `Packages/GestureKit/Tests/GestureEngineTests/**`(`Fixtures/` 포함), `docs/memory/engine-*.md` |
-| system | `Sources/Core/**` (`Sources/Core/Contracts/**` 제외), `Tests/Core/**`, `Sources/Resources/Core.xcstrings`, `docs/memory/system-*.md` |
-| ui | `Sources/App/**`, `Sources/Features/**`, `Sources/Resources/**` (`Core.xcstrings` 와 `Assets.xcassets/AppIcon.appiconset/**` 제외), `Tests/App/**`, `Tests/Features/**`, `docs/memory/ui-*.md` |
+| system | `Sources/Tools/Gestures/Core/**` (`Sources/Tools/Gestures/Core/Contracts/**` 제외), `Tests/Gestures/Core/**`, `Sources/Resources/Core.xcstrings`, `docs/memory/system-*.md` |
+| ui | `Sources/App/**`, `Sources/Tools/Gestures/Features/**`, `Sources/Resources/**` (`Core.xcstrings` 와 `Assets.xcassets/AppIcon.appiconset/**` 제외), `Tests/App/**`, `Tests/Gestures/Features/**`, `docs/memory/ui-*.md` |
 | release | `.github/**`, `Scripts/**`, `Resources/**`(README 용 아이콘), `README.md`, `docs/RELEASE.md`, `docs/VERSIONING.md`, `Sources/Resources/Assets.xcassets/AppIcon.appiconset/**` |
 | 메인 | `docs/PROCESS.md`, `docs/acknowledge/**`, 이 문서, 계약 파일, Git |
 
@@ -380,7 +380,7 @@ xcodebuild -project FourGesture.xcodeproj -scheme FourGesture -configuration Deb
   - `Settings/RecognitionParameters.swift`, `Settings/CharacterRecognitionSettings.swift`, `Settings/AppPreferences.swift`, `Settings/GestureBindingTable.swift`, `Settings/DefaultBindings.swift`, `Settings/GestureSettings.swift`, `Settings/LenientDecoding.swift`
   - `Recognition/GestureRecognizer.swift`, `Recognition/GestureRecognizerConfiguration.swift`
 - `Packages/GestureKit/Tests/GestureCoreTests/**`
-- `Sources/Core/Contracts/AppServiceContracts.swift`, `Sources/Core/Contracts/AppServiceTypes.swift`
+- `Sources/Tools/Gestures/Core/Contracts/AppServiceContracts.swift`, `Sources/Tools/Gestures/Core/Contracts/AppServiceTypes.swift`
 - `project.yml`, `Sources/Info.plist`, `.gitignore`
 
 `Packages/GestureKit/Tests/GestureEngineTests/Fixtures/**` 와 `TouchFrameFixtureTests.swift` 는 엔진 트랙 소유다. 견본 `one-finger-tap.json` 을 지우면 `TouchFrameFixtureTests` 도 함께 고친다. 동결된 `Package.swift` 의 `resources` 선언이 이 폴더를 가리키므로 폴더를 지우거나 비우지 않는다.
@@ -388,7 +388,7 @@ xcodebuild -project FourGesture.xcodeproj -scheme FourGesture -configuration Deb
 규칙
 
 1. 계약 파일을 고쳐야 하면 고치지 말고 메인에 보고한다. 보고에는 필요한 이유, 바꿀 선언, 다른 트랙에 미치는 영향을 적는다. 메인이 단계 사이에 반영하고 모든 트랙에 알린다.
-2. 자기 모듈 안에서 계약 타입에 `extension` 으로 도우미를 더하는 것은 허용한다(예: GestureEngine 의 벡터 연산, `Sources/Core` 의 `LaunchAtLoginState(status:)`). 의미를 바꾸는 재정의나 새 프로토콜 준수 추가로 다른 트랙의 동작을 바꾸지 않는다.
+2. 자기 모듈 안에서 계약 타입에 `extension` 으로 도우미를 더하는 것은 허용한다(예: GestureEngine 의 벡터 연산, `Sources/Tools/Gestures/Core` 의 `LaunchAtLoginState(status:)`). 의미를 바꾸는 재정의나 새 프로토콜 준수 추가로 다른 트랙의 동작을 바꾸지 않는다.
 3. 저장 형식(`raw value`, case 이름, 레이블, 키 이름)은 1단계 이후에도 바꾸지 않는다. 바꿔야 하면 `schemaVersion` 을 올리고 마이그레이션을 함께 만든다.
 4. 모르는 동작은 추측으로 계약에 넣지 않는다. 실기 확인이 필요한 수치와 원시 필드 의미는 엔진·시스템 구현 안에 두고 문서에 근거 수준을 적는다.
 
@@ -399,7 +399,7 @@ xcodebuild -project FourGesture.xcodeproj -scheme FourGesture -configuration Deb
 - 우선 규칙은 하나로 통일했다. 사양 8.3 은 클릭류와 모드 진입에 "앱 항목에 있으면(꺼져 있어도) 전역을 보지 않는" 더 단순한 조회를 쓰지만, FourGesture 는 모든 제스처에 4단계 규칙을 적용한다. 사용자가 보기에 같은 체크박스가 제스처마다 다르게 동작하지 않게 하려는 것이다.
 - 앱은 프로세스 이름이 아니라 bundle id 로 식별한다. Jitouch 의 Chrome, Word 별칭 처리가 필요 없다.
 - 문자 제스처 액션 목록 제한(사양 7.1)은 `isOfferedForCharacterGestures` 로 UI 에만 적용하고 저장·실행은 막지 않는다. Brightness, New·Open·Save·Copy·Paste·New Tab 은 트랙패드 메뉴에도 보여도 된다(사양 7.1 의 엔진 전용 액션).
-- 기본 바인딩은 두지 않는다(2026-12-13 사용자 결정, `docs/acknowledge/2026-12-12-project-defaults.md`). 사용자가 처음부터 지정하고, 다른 Mac 의 구성은 프리셋으로 옮긴다. v0.1.0 은 사양 2.82.1 코드 기본값(트랙패드 9개, 문자 12개)을 넣었고, 테스트는 그 표를 `Tests/Core/Support/JitouchDefaultBindings.swift` 의 `jitouchDefaults` 로 명시해 전체 경로(`JitouchDefaultBindingPathTests` 등)를 계속 확인한다. 충돌 안내는 사용자가 지정한 바인딩에만 뜬다. 예를 들어 Three-Finger Tap 을 지정하면 시스템 기본값 "3손가락 탭으로 찾아보기" 와 겹친다고 안내하고, 3손가락 드래그(손쉬운 사용 설정, 기본 꺼짐)를 켠 사용자에게는 One-Fix Two-Slide-Down·One-Fix-Press Two-Slide-Down 도 겹친다고 안내한다. 시스템 드래그의 마우스 다운을 엔진이 물리 클릭과 구별하지 못해 Two-Slide-Down 이 Press 변형으로 바뀔 수 있기 때문이다(`engine-review.md` 10절 6번).
+- 기본 바인딩은 두지 않는다(2026-12-13 사용자 결정, `docs/acknowledge/2026-12-12-project-defaults.md`). 사용자가 처음부터 지정하고, 다른 Mac 의 구성은 프리셋으로 옮긴다. v0.1.0 은 사양 2.82.1 코드 기본값(트랙패드 9개, 문자 12개)을 넣었고, 테스트는 그 표를 `Tests/Gestures/Core/Support/JitouchDefaultBindings.swift` 의 `jitouchDefaults` 로 명시해 전체 경로(`JitouchDefaultBindingPathTests` 등)를 계속 확인한다. 충돌 안내는 사용자가 지정한 바인딩에만 뜬다. 예를 들어 Three-Finger Tap 을 지정하면 시스템 기본값 "3손가락 탭으로 찾아보기" 와 겹친다고 안내하고, 3손가락 드래그(손쉬운 사용 설정, 기본 꺼짐)를 켠 사용자에게는 One-Fix Two-Slide-Down·One-Fix-Press Two-Slide-Down 도 겹친다고 안내한다. 시스템 드래그의 마우스 다운을 엔진이 물리 클릭과 구별하지 못해 Two-Slide-Down 이 Press 변형으로 바뀔 수 있기 때문이다(`engine-review.md` 10절 6번).
 - 시스템의 엄지와 세 손가락 오므리기(앱, `SystemTrackpadGesture.fourFingerPinch`)는 Three-Swipe-Down·Four-Swipe-Down 과, 펼치기(데스크탑 보기, `.fiveFingerPinch`)는 Three-Swipe-Up·Four-Swipe-Up 과 겹친다고 안내한다. 엄지가 아래 엄지로 걸러지면 세 손가락 스와이프로, 걸러지지 않으면 네 손가락 스와이프로 인식된다(합성 입력으로 확인, `SystemGestureFalsePositiveTests.testThumbAndThreeFingerPinchEmitsOnlyVerticalSwipes`). case 이름은 시스템 설정 키(`TrackpadFourFingerPinchGesture`, `TrackpadFiveFingerPinchGesture`)를 따른다.
 - 테스트는 vslight 관례대로 XCTest 를 쓴다.
 - 타임스탬프는 모두 `systemUptime` 시계이고, 단조성은 파이프라인의 clamp 로 보장한다. 인식기가 오래된 입력을 버리면 클릭이 상태 변경 없이 `.pass` 되어 모드 종료, 그리기 취소, One-Fix 탭 억제, 세 손가락 클릭 뒤 탭 억제가 조용히 깨지기 때문이다.

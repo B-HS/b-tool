@@ -7,7 +7,7 @@
 - [x] 96바이트 합성 레코드 → `TouchFrame` 변환, 상태 0~7 대응, 비접촉 상태도 거르지 않음, 개수 상한 32 (`MultitouchRecordTests`)
 - [x] timestamp clamp, 순서 채널 순서, 빈 결과 미전송, 여러 기기에 걸친 `.touchBegan`·`.touchEnded` (`TouchPipelineTests`)
 - [x] 등록된 기기의 빈 프레임을 포함한 모든 프레임이 파이프라인에 가고, 등록되지 않았거나 해제된 기기의 프레임은 버려짐 (`MultitouchBridgeTests`)
-- [x] 실제 `TrackpadGestureRecognizer` 를 넣은 파이프라인·런타임의 전체 경로: v0.1.0 기본 바인딩 9개(테스트용 표 `jitouchDefaults`), 앱별 바인딩과 All Unassigned, Move/Resize 와 취소, Side Scroll, 문자 그리기, 클릭 결정, 전체·트랙패드·바인딩 끔 (`Tests/Integration`, 목록은 `docs/memory/integration-notes.md` 4절)
+- [x] 실제 `TrackpadGestureRecognizer` 를 넣은 파이프라인·런타임의 전체 경로: v0.1.0 기본 바인딩 9개(테스트용 표 `jitouchDefaults`), 앱별 바인딩과 All Unassigned, Move/Resize 와 취소, Side Scroll, 문자 그리기, 클릭 결정, 전체·트랙패드·바인딩 끔 (`Tests/Gestures/Integration`, 목록은 `docs/memory/integration-notes.md` 4절)
 - [x] 타이머가 `nextDeadline` 이후 시각으로 `advance` 를 부름 (`TouchPipelineTests.testTimerCallsAdvanceAtNextDeadline`)
 - [x] 스냅샷 기반 클릭 결정(변환, 억제와 액션 전달, 통과), 맥락 규칙으로 뺀 제스처, 같은 구성의 `configure` 생략 (`TouchPipelineTests`)
 - [x] 소비 루프의 짝 방어, 한 손가락 그리기 커서 순서, 이산 액션 해석 (`GestureRuntimeOutputTests`)
